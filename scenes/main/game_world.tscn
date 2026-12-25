@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="1_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.55, 0.86, 1)
@@ -50,3 +51,5 @@ transform = Transform3D(1, 0, 0, 0, 0.868243, -0.496139, 0, 0.496139, 0.868243, 
 current = true
 
 [node name="PauseMenu" parent="." instance=ExtResource("1_pause")]
+
+[node name="Hud" parent="." instance=ExtResource("2_hud")]

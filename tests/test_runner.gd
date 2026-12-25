@@ -67,6 +67,7 @@ func _run_all(error_counter: ScriptErrorCounter) -> int:
 			test.set("current_test", test_name)
 			var errors_before: int = error_counter.get_count()
 			test.call(test_name)
+			test.call("teardown")
 			var failures: PackedStringArray = test.get("failures")
 			if error_counter.get_count() > errors_before:
 				failures.append("%s: script error during test (see log above)" % test_name)
