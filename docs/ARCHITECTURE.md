@@ -12,6 +12,7 @@ Godot 4.7.2, typed GDScript, Compatibility renderer, 1280x720 canvas_items.
 | `resources/`  | `.tres` data: `items/`, `jobs/`, `trails/`, `missions/` |
 | `assets/`     | Third-party models, textures, audio (licenses in `docs/ASSET_LIST.md`) |
 | `tests/`      | Plain GDScript tests and the runner scene              |
+| `tools/`      | Developer tools, never used by the game (`capture_views.tscn`) |
 
 A folder is created only in the step that first puts a file in it.
 
@@ -36,7 +37,8 @@ never as an empty stub. Planned for v0.1:
 | ---------------- | ---- | ------------------------------------------------ |
 | EconomyManager   | 2    | Integer balance, transaction history             |
 | SaveManager      | 3    | Versioned JSON, backup, validation, registry     |
-| JobManager       | 5    | Job runs, unique shift ids, rewards              |
+| PlayerState      | 4    | Saved position and facing; read by the player on spawn |
+| JobManager       | 5    | Shift state, tray, timer, unique shift ids, completed shifts |
 | InventoryManager | 6    | Items, quantities, weight, capacity, equipment   |
 | SurvivalManager  | 8    | Health, energy, hunger, hydration (0 to 100)     |
 | TimeManager      | 9    | Game clock, day/night, sleeping                  |
@@ -58,7 +60,7 @@ state change succeeds. Expected examples:
 
 ```gdscript
 signal money_changed(new_balance: int)          # EconomyManager
-signal item_added(item_id: StringName, quantity: int)  # InventoryManager
+signal item_added(item_id: String, quantity: int)       # InventoryManager
 signal stat_changed(stat: StringName, value: float)    # SurvivalManager
 signal job_completed(job_id: StringName, reward: int)  # JobManager
 signal objective_completed(objective_id: StringName)   # QuestManager
@@ -74,27 +76,242 @@ job or item does not need new logic.
 
 | Resource      | Key fields                                              |
 | ------------- | ------------------------------------------------------- |
-| `ItemData`    | id, name, price, weight, category, equippable, effect values |
-| `JobData`     | id, name, full reward, minimum reward ratio, order count |
+| `ItemData`    | id, name, price, weight (whole grams), category, stackable, equip slot, capacity bonus, effect values |
+| `InventorySettings` | base capacity (3,000 g), stack limit (20) |
+| `ProductData` | id, name, icon shape, colour, accent colour             |
+| `JobData`     | id, name, full reward, minimum reward percent, products, items per order (its length is the order count), base and per-item seconds, feedback seconds |
 | `TrailData`   | id, name, difficulty, checkpoint/discovery ids          |
 | `CampingData` | rental price (500), duration, energy after sleep (70 rented / 100 owned) |
 
 Saves store ids (`"water_bottle"`), never Resource paths or objects.
 
+## Player and camera (step 4)
+
+- `PlayerState` exists so Continue can restore the pose before the world
+  scene (and the player node) exists. The player writes its pose into it every
+  physics tick and reads it in `_ready()`. Saved shape:
+  `{"has_pose": false}` or `{"has_pose": true, "x", "y", "z", "yaw"}`.
+  Non-numbers, NaN, infinity and absurd values (over 1,000,000) reject the
+  section, so the backup is tried. New Game and saves without a `player`
+  section call `reset()`, and the player uses the `spawn_point` group node.
+- A saved pose outside the map, or a fall below it, returns the player to the
+  spawn point (`PlayerMovement.needs_respawn`). The map's size and fall limit
+  come from its `GameMap` root (step 7).
+- `player.tscn` holds the body (`player_movement.gd`), the `Interaction` node
+  (`player_interaction.gd`) and a top-level `CameraRig` (`camera_rig.gd`,
+  SpringArm3D that excludes the player's body).
+- Physics layers: 1 world, 2 player, 3 interactable. A solid interactable
+  uses layers 1 and 3.
+- Physics interpolation is on. The camera follows the body's interpolated
+  transform in `_process`, so walking and sprinting do not jitter.
+- Movement is relative to the camera yaw. The interaction box (ShapeCast3D)
+  also follows the camera yaw, picks the nearest `Interactable`, and ignores
+  any whose line of sight is blocked by layer-1 geometry. The prompt reaches
+  the HUD through `prompt_changed`, wired in `game_world.gd`.
+- Mouse: captured when the world loads and on Resume; visible in menus, in the
+  pause menu, and after leaving the world. Losing window focus opens the pause
+  menu (only in the world, only if not already paused).
+
+## Cafe job (step 5)
+
+- `JobRules` (static, no nodes) holds the rules: order check (order of items
+  does not matter, extra or missing items are wrong), order generation, time
+  limit, score and reward. `JobManager` holds one shift's state and the saved
+  list of completed shifts. The UI holds neither.
+- Shift: ORDER (timer runs) -> FEEDBACK (answer shown) -> next customer ...
+  -> done. Orders grow 1, 1, 2, 2, 3 items, all from `cafe_assistant.tres`.
+- Score = share of ordered items served in correct orders (0 to 100, rounded
+  down). Reward = 0 if no order was correct, else from `min_reward_percent` of
+  the full reward (score 0) up to all of it (score 100), integer maths, rounded
+  down. Wrong and late orders count the same.
+- Each shift gets an id from a saved counter. The shift ends (state IDLE, id
+  cleared) before the reward is paid, so it can pay only once. Cancel,
+  leaving the world, New Game and loading all end a shift without pay. A
+  running shift is never saved. Save section `jobs`:
+  `{"next_shift_id": int, "completed": [{id, job_id, score, reward}]}` (last
+  50). A save without it loads with defaults.
+- Timer: `JobManager` is pausable and ticks in `_process` (frame delta capped
+  at 0.25 s), so the game's pause stops it. `set_timer_held()` stops it while
+  the "Quit shift?" question is open.
+- Job screen (CanvasLayer 5, below the pause menu on layer 10): opening it
+  sets the Player's `process_mode` to DISABLED (movement, camera and E stop),
+  frees the mouse and hides the HUD prompt. Closing (Done, or a confirmed
+  quit) reverses all of that. Keys 1 to 9 toggle products and Enter serves;
+  they are read in `_input` and marked handled, and the buttons take no
+  keyboard focus, so one press acts once.
+- Esc: opens the pause menu (it never cancels a shift); Resume keeps the
+  mouse free while the job screen is open (`capture_mouse_on_resume`). While
+  the quit question is open, Esc closes only the question. Losing window focus
+  opens the pause menu as usual. Pause menu Save during a shift saves the
+  game without the shift and says so.
+
+## Shop and inventory (step 6)
+
+- `ItemCatalog` (static) lists the 8 items (explicit paths, so it works in an
+  export) and the `InventorySettings`. The shop sells everything in it.
+  `InventoryManager` keeps `carried` (id -> quantity) and `equipped`
+  (slot -> id). Slots: back, feet, hand. Equipped items use no capacity.
+- Capacity = base + the bonus of equipped items. Weights are whole grams (the
+  bottle is 1,000 g full or empty). The Tent (3,500 g) is over the base, so it
+  needs the Small Backpack; no special rule, just weight.
+- Only food, water and first aid stack. A second copy of anything else is
+  refused (an equipped copy counts).
+- Every action works on copies, checks the room rule, and only then commits,
+  so a refusal changes nothing. `buy_item` checks item, stacking, room and
+  money first, then spends and adds together. An item with an equip slot is
+  equipped at once if the slot is empty, and the room check uses that result.
+- Room rule: fine if everything fits after the change. A save that was over
+  capacity may still make changes that do not make it worse.
+- Unequipping counts the item's own weight again (the backpack too). Dropping
+  the backpack counts only the rest. Both refuse if the rest would not fit.
+- Refusal messages: tent with an owned but unequipped backpack says "Equip
+  your Small Backpack first."
+- Use: food, water and first aid are refused with a message until step 8.
+- Bottle: saved as `bottle_full`. Flashlight: F calls `toggle_flashlight()`,
+  which refuses unless it is equipped; unequipping or dropping turns it off.
+  The on/off state is not saved.
+- Save section `inventory`: `{"items": {id: qty}, "equipped": {"back", "feet",
+  "hand": id or ""}, "bottle_full": bool}`. A save without it loads empty.
+  Unknown ids are skipped with a warning. A save over capacity (or over the
+  stack limit) loads with a warning, so changing weights later cannot break
+  saves. Wrong types, bad quantities, an item in two places, or an item in the
+  wrong slot reject the section.
+- Screens: `ModalScreen` is the base of `JobScreen`, `ShopScreen` and
+  `InventoryScreen`. `game_world.gd` freezes the world (Player disabled, HUD
+  prompt hidden, mouse free, `capture_mouse_on_resume` off) in one pair of
+  functions for all of them, and lets only one screen be open. Esc opens the
+  pause menu; while a question (quit, drop) is open Esc closes only it. I opens
+  and closes the inventory. The shop counter is an `Interactable` in the group
+  `shop_counters`.
+
+## Village (step 7)
+
+- `game_world.tscn` instances `scenes/world/village.tscn`. The greybox map is
+  kept as a test world: `scenes/main/greybox_test.tscn` (same wiring), run it
+  from the editor. It is not reachable from the menus.
+- Every map root is a `GameMap` (`scripts/world/game_map.gd`, group
+  `game_map`) with `half_extent` and `fall_limit`; the spawn point is a child
+  `Marker3D` in the group `spawn_point`. The player reads both on spawn, so the
+  step 8 trail map brings its own. Village: half extent 61, fall limit -10.
+- Saved position check: if a saved pose is in bounds, the player is placed
+  there and, on its first physics tick (large collision shapes cannot be
+  queried earlier), `PlayerMovement.is_start_clear()` tests it: a capsule
+  0.34 m wide and 1.4 m tall, lifted 0.25 m off the feet (so standing on a
+  floor or slope never counts), must touch no layer-1 geometry, and a ray must
+  find ground below. Otherwise the player goes to the spawn point.
+- Layout (x east, z south, metres). Playable square 120 x 120, invisible walls
+  at +-60 (2 m thick, -20 to +60 high). Flat plateau y = 0 for |x| <= 33,
+  -30 <= z <= 45.
+
+  ```
+  z=-60  ---------------- invisible wall ------------------
+  z=-57.5            [closed trail gate] y 4.6, walls to the edge
+         tea terraces  |  trail ramp (red earth, 2.5 m)  |  tea terraces
+  z=-24  ====== railway (ballast bed 0.3 m, level crossing x=0) ======
+  z=-6   House3 (-14)    road 5 m (bends to x 1.1)   House4 (14)
+  z=14   Cafe (-8.5) 9x6 + veranda   Kade (7) 5x4 + awning
+  z=15   House5 (-23)          cross lane z=23       House6 (22)
+  z=32   House1 (-13)    SPAWN (0, 0.05, 32), faces north    House2 (13.5)
+  z=45..60  gentle grass rise; road bends east and leaves south (wall)
+  ```
+  The road and trail follow one line, `TerrainShape.axis_x(z)` (a smooth
+  cubic through `AXIS_POINTS`): x = 0 at the spawn, at the crossing and on
+  the trail ramp, a slight bow north of the shops, a bend east past z = 36
+  and out of sight behind a hill. Outside the map the hills along the road
+  and the trail fall to 35% in wide saddles (6 to 55 m from the line), not
+  narrow cuts.
+  Terraces east and west of |x| = 33 and north of z = -30: 1.5 m banks rising
+  0.75 m (27 degrees) and 3 m flat treads, aligned to the 1.5 m mesh grid.
+  Railway cutting blends over 10 m. Every slope inside is under 40 degrees
+  (tested). Ledges the player walks onto are at most 8 cm (veranda floors);
+  anything else is a wall or at least 1.9 m tall (gate walls 2.4 m).
+- Built in code (generated nodes have no owner, so they are never saved into
+  scenes; the scripts are `@tool`, so the editor shows the village):
+  `TerrainShape` (pure height functions), `VillageTerrain` (1.5 m cells inside
+  the square, 6 m outside to 150 m, stitched without cracks; one concave
+  collision shape from the same triangles; road and laterite paths as
+  strips 2-3.5 cm above it, no collision), `VillageBuilding` (walls, plinth, hip or shed roof,
+  veranda, shop front; core collision is one solid box, so buildings are not
+  enterable), `VillagePlants`, `VillageProps`, `Railway`, `TrailGate`,
+  `SignBoard`, `DistantScenery`, `CounterGoods`. `MeshKit` builds
+  flat-shaded, vertex-coloured meshes; one mesh per building.
+- Lanes (`VillageTerrain.LANES`): each names its building, starts in the
+  middle of the road (the road is drawn on top, so there is no square end or
+  gap), follows a Catmull-Rom curve with slightly uneven edges and patchy
+  laterite colour, and ends under that building's veranda floor (tested).
+  The cafe and kade have short aprons.
+- Tea: two rows along the contour of every 3 m tread (0.8 m and 2.2 m into
+  it), bushes 0.72 m apart; where terraces meet, the higher terrace owns the
+  spot. Trees: eucalyptus on the terraces; coconut palms, banana clumps and
+  jackfruit-like round trees by the houses; outside the map round trees and
+  eucalyptus nearby, pines only 35 m or more past the edge.
+- Props (`VillageProps`, one mesh): power poles west of the road with wires
+  and three service drops, a three-wheeler (4.9, 26.8), a bicycle on House2,
+  a clothes line behind House1, flower pots on the verandas, a king coconut
+  stand by the kade (4.4, 10.2). Only poles, the three-wheeler, the stand and
+  the clothes-line posts collide, each a solid at least 1.9 m tall.
+  `CounterGoods` puts goods on both counters (one mesh each, no collision).
+- Distant scenery: four blue rings (fog off; the haze is in the colours),
+  mist bands low between them and in the saddles, and the landmark peak
+  (original: sharp summit, notch, lower west shoulder) at (80, -695), 170 m
+  high. The rings dip around it, and it sits 13 to 14 degrees up from the
+  spawn and the gate, inside the default camera view (tested).
+- Lighting: `WorldLighting` (in `game_world.tscn`) applies a `LightingProfile`
+  (`resources/lighting/morning.tres`: sun colour, energy, direction, sky,
+  ambient, fog) to the Sun and Environment. Those values live only in the
+  profile; step 9 adds more profiles. Fog is depth fog (clear to 45 m); height
+  fog was tried and fogged the plateau, the lowest ground.
+- Colours: `VillagePalette` has 12 swatches (RED_EARTH is laterite #9A5B3C); everything uses them or their
+  shades. Vertex colours are stored linear (the Compatibility renderer does
+  not convert them). Counters and the sky copy the hex values.
+- Counters: the cafe and shop counters stand on the veranda in front of each
+  building's shop opening (same scripts and groups as before). The gate is an
+  `Interactable` with the prompt "The trail is not open yet." and does
+  nothing else.
+- Signs use Label3D with the system font fallback for Sinhala. Boards are
+  2.4 x 0.95 m by default with the posts behind them; text scales with the
+  board height.
+- Rendering budget: 250,000 triangles and 200 draw calls for the whole
+  village including terrain (tested from the scene), and at least 60 average
+  FPS in every capture view. One shadow light (the Sun: 2 blended splits,
+  42 m, 2048 atlas, soft filter quality 3, blur 1.5). Tea bushes are
+  MultiMeshes in 30 m tiles (visible to 110 m) with no shadows and no
+  collision; trees inside the map have trunk collision.
+- `tools/capture_views.tscn` (run in a window) measures FPS at fixed views
+  and during a sprint, and saves screenshots to `user://step7_screenshots/`.
+  Camera input is switched off while it runs, so every view uses the default
+  distance and pitch.
+
 ## Save flow (step 3)
 
-1. Each stateful manager implements `to_dict() -> Dictionary` and
-   `from_dict(data: Dictionary) -> bool`, and registers with SaveManager.
-2. Save: SaveManager builds `{ "version": N, "managers": { name: dict } }`,
-   writes it to `user://save.tmp`, copies the old save to the backup,
-   then replaces `user://save.json` with the temp file.
-3. Load: parse JSON, check version, then validate every manager's data
-   (types and ranges) before applying any of it. JSON numbers come back as
-   floats, so money and quantities are converted to `int`.
-4. If the save is corrupted, try the backup; if both fail, show a clear
-   message and keep the current state.
-5. Triggers: Save in the pause menu, and an autosave after sleeping.
-   Saves never contain executable content.
+Files: `user://save.json` (main), `user://save.backup.json`, and
+`user://save.tmp` while writing. Tests point SaveManager at `user://tests/`.
+
+1. A stateful manager registers in `_ready()`:
+   `SaveManager.register(&"economy", self)`. It must have
+   `to_dict()`, `validate_dict(data) -> bool` (no side effects),
+   `from_dict(data) -> bool` and `reset()` (its New Game defaults).
+   `validate_dict` and `from_dict` share one parser so they cannot disagree.
+2. File format: `{ "version": 1, "managers": { key: dict } }`.
+3. Save: write `save.tmp`, read it back and validate it. If the current
+   main save is valid, rename it to the backup (a damaged main save never
+   replaces a good backup). Then rename `save.tmp` to `save.json`. If that
+   last rename fails, the old main save is copied back from the backup.
+   Windows may refuse to rename onto an existing file, so the replace helper
+   removes the target and retries.
+4. Load is all or nothing: parse, check the version (whole number, 1 up to
+   the current version, 1 MB size cap), then validate every present section
+   before any manager changes. A section missing from an older save gives
+   that manager `reset()`. Unknown sections are ignored.
+5. If the main file fails, the backup is tried the same way. If both fail,
+   the player gets a clear message and no manager changes.
+6. New Game calls `reset_all()` and never deletes a save file. The old save
+   is replaced only when the player saves again. The menu asks first if the
+   main save or the backup exists.
+7. Triggers: Save in the pause menu. The autosave after sleeping comes with
+   TimeManager (step 9). Saves never contain executable content.
+
+Results are `{ok, message}` dictionaries so UI shows the text as it is.
 
 ## Tests
 
@@ -105,5 +322,8 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   method gets a fresh instance. Script runtime errors also fail the test.
 - Asserts: `assert_true`, `assert_false`, `assert_eq` (type-strict, so
   `1000` is not `1000.0`).
+- Test methods may `await` (the runner awaits each one), for example a
+  physics frame after adding a scene. The runner starts one frame after its
+  own `_ready()`, so tests can add scenes to the root.
 - Tests reset manager state themselves and must never touch the real
-  save file: SaveManager will take a path, and tests use a test-only path.
+  save file: SaveManager has a `save_path`, tests use a path under `user://tests/`, and the runner fails if the real save files changed during the run.

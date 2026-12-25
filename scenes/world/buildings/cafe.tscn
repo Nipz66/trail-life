@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/village_building.gd" id="1_building"]
+[ext_resource type="Script" path="res://scripts/world/cafe_counter.gd" id="2_counter"]
+[ext_resource type="Resource" path="res://resources/jobs/cafe_assistant.tres" id="3_job"]
+[ext_resource type="Script" path="res://scripts/world/counter_goods.gd" id="9_goods"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.4196, 0.2745, 0.1882, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_top"]
+albedo_color = Color(0.9137, 0.851, 0.6588, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_counter"]
+material = SubResource("Mat_wood")
+size = Vector3(3, 1, 0.8)
+
+[sub_resource type="BoxMesh" id="Mesh_top"]
+material = SubResource("Mat_top")
+size = Vector3(3.1, 0.06, 0.9)
+
+[sub_resource type="BoxShape3D" id="Shape_counter"]
+size = Vector3(3, 1, 0.8)
+
+[sub_resource type="BoxMesh" id="Mesh_bench"]
+material = SubResource("Mat_wood")
+size = Vector3(1.6, 0.45, 0.5)
+
+[sub_resource type="BoxShape3D" id="Shape_bench"]
+size = Vector3(1.6, 0.45, 0.5)
+
+[node name="Cafe" type="Node3D"]
+
+[node name="Building" type="StaticBody3D" parent="."]
+script = ExtResource("1_building")
+width = 9.0
+depth = 6.0
+wall = 4
+roof = 0
+veranda_depth = 2.4
+shop_front_width = 3.2
+water_tank = true
+
+[node name="CafeCounter" type="StaticBody3D" parent="." groups=["interactables"]]
+position = Vector3(0, 0.58, 3.4)
+collision_layer = 5
+script = ExtResource("2_counter")
+prompt_text = "Cafe counter"
+job = ExtResource("3_job")
+
+[node name="Mesh" type="MeshInstance3D" parent="CafeCounter"]
+mesh = SubResource("Mesh_counter")
+
+[node name="Top" type="MeshInstance3D" parent="CafeCounter"]
+position = Vector3(0, 0.53, 0)
+mesh = SubResource("Mesh_top")
+
+[node name="Goods" type="Node3D" parent="CafeCounter"]
+position = Vector3(0, 0.56, 0)
+script = ExtResource("9_goods")
+
+[node name="Collision" type="CollisionShape3D" parent="CafeCounter"]
+shape = SubResource("Shape_counter")
+
+[node name="BenchLeft" type="StaticBody3D" parent="."]
+position = Vector3(-3.3, 0.305, 3.25)
+
+[node name="Mesh" type="MeshInstance3D" parent="BenchLeft"]
+mesh = SubResource("Mesh_bench")
+
+[node name="Collision" type="CollisionShape3D" parent="BenchLeft"]
+shape = SubResource("Shape_bench")
+
+[node name="BenchRight" type="StaticBody3D" parent="."]
+position = Vector3(3.3, 0.305, 3.25)
+
+[node name="Mesh" type="MeshInstance3D" parent="BenchRight"]
+mesh = SubResource("Mesh_bench")
+
+[node name="Collision" type="CollisionShape3D" parent="BenchRight"]
+shape = SubResource("Shape_bench")
