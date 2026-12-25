@@ -184,6 +184,32 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   and closes the inventory. The shop counter is an `Interactable` in the group
   `shop_counters`.
 
+## Player character (step 7B)
+
+- `player.tscn`: `Model` (`PlayerModel`, `scripts/player/player_model.gd`) holds
+  `Character`, the Quaternius FBX scaled to 1.75 m (0.3162, turned 180 degrees
+  because the FBX faces +Z and the player faces -Z; soles on the body origin).
+  The collision capsule is unchanged. The material is
+  `villager_material.tres` (derived palette: off-white shirt, dark trousers).
+- Clips used: Idle, Walk, Run, Jump (names `Human Armature|...`). Idle, Walk
+  and Run are set to loop at runtime. There is no fall clip, so falling holds
+  the jump tuck pose (clip time 0.3 to 0.4 s; 0.12 s after a jump). The Jump
+  clip has the hips rising about 1 m baked in; `PlayerModel` flattens the hips
+  height in every key because the physics body does the rising.
+- Poses come from the body's velocity and floor state: idle below 0.15 m/s,
+  Walk below 2.6 m/s, Run above (0.4 m/s hysteresis), jump pose in the air
+  after 0.08 s (at once when rising). Clips cross-fade (0.18 s, landing 0.12 s)
+  and speed_scale = ground speed / clip speed (Walk 1.57 m/s, Run 4.17 m/s,
+  measured from the planted foot with `tools/model_preview`). Game walking
+  (4 m/s) plays Run at 0.96x, sprinting (7 m/s) at 1.68x.
+- When a screen disables the Player node, `NOTIFICATION_DISABLED` makes the
+  model snap to the first idle frame before it freezes. A paused game does not
+  send it, so the pose stays frozen mid-step.
+- The model stops being drawn (it still casts its shadow) when the camera is
+  closer than 1.0 m to the chest, and returns beyond 1.25 m.
+- `tools/model_preview.tscn` saves idle/walk/run/jump screenshots to
+  `user://step7b_screenshots/` and prints the planted-foot speed.
+
 ## Village (step 7)
 
 - `game_world.tscn` instances `scenes/world/village.tscn`. The greybox map is

@@ -5,14 +5,21 @@ license. Nothing goes into `assets/` without a line in this file.
 
 ## Third-party assets in use
 
-None yet.
+| File | Pack | Author | Source | License | Copied | Used for |
+| ---- | ---- | ------ | ------ | ------- | ------ | -------- |
+| `assets/characters/animated_human/animated_human.fbx` (from `FBX/Animated Human.fbx`) | Animated Human | Quaternius | https://quaternius.com | CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/ (text in `License.txt` next to it) | 2026-12-26 | The player character (step 7B) |
+| `assets/characters/animated_human/ClothedDarkSkin.png` (from `Blend/Textures/`) | Animated Human | Quaternius | as above | CC0 1.0 | 2026-12-26 | Source palette of the character (not used by the game) |
+| `assets/characters/animated_human/villager_palette.png` | derived from `ClothedDarkSkin.png` | this project | n/a | CC0 1.0 (derived) | 2026-12-26 | The character's clothes: same 32x32 layout and skin, off-white shirt (#F1EFE8), dark trousers (#2B2F3A), darker hair (#33261A) |
+
+`villager_material.tres` (same folder) is the material that uses the derived
+palette. Only the FBX, the one texture set (dark skin, clothed) and the licence
+were copied from the pack.
 
 ## Step 7 (village)
 
-The plan was to use Kenney Nature Kit trees and rocks (and the Quaternius
-Animated Human in step 7B). At build time (2026-12-26) the folder
-`D:\Personal\assets-raw` did not exist and no Kenney or Quaternius files were
-found on the machine, so nothing was copied and `assets/` was not created.
+The village itself uses no third-party files: the Kenney Nature Kit was never
+found on the machine, so trees and rocks are built in code. Only the character
+(step 7B) is a third-party asset, listed above.
 
 Everything in the village is built in code from simple shapes, coloured from
 `VillagePalette`:

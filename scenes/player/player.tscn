@@ -4,23 +4,13 @@
 [ext_resource type="Script" path="res://scripts/player/player_interaction.gd" id="2_interact"]
 [ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="3_camera"]
 [ext_resource type="Script" path="res://scripts/player/flashlight.gd" id="4_flash"]
+[ext_resource type="Script" path="res://scripts/player/player_model.gd" id="5_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/animated_human/animated_human.fbx" id="6_human"]
+[ext_resource type="Material" path="res://assets/characters/animated_human/villager_material.tres" id="7_clothes"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
 height = 1.8
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-radius = 0.4
-height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
-albedo_color = Color(0.2, 0.45, 0.85, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_nose"]
-size = Vector3(0.2, 0.2, 0.3)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nose"]
-albedo_color = Color(0.95, 0.85, 0.2, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_reach"]
 size = Vector3(2, 2.6, 1.8)
@@ -37,15 +27,13 @@ script = ExtResource("1_move")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_body")
 
-[node name="Body" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_body")
-surface_material_override/0 = SubResource("StandardMaterial3D_body")
+[node name="Model" type="Node3D" parent="." node_paths=PackedStringArray("camera")]
+script = ExtResource("5_model")
+camera = NodePath("../CameraRig/SpringArm3D/Camera3D")
+clothes_material = ExtResource("7_clothes")
 
-[node name="Nose" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.4)
-mesh = SubResource("BoxMesh_nose")
-surface_material_override/0 = SubResource("StandardMaterial3D_nose")
+[node name="Character" parent="Model" instance=ExtResource("6_human")]
+transform = Transform3D(-0.3162, 0, 0, 0, 0.3162, 0, 0, 0, -0.3162, 0, 0.005, 0)
 
 [node name="Interaction" type="Node3D" parent="."]
 script = ExtResource("2_interact")
