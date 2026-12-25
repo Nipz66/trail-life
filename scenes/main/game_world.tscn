@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/world/game_world.gd" id="3_world"]
 [ext_resource type="PackedScene" path="res://scenes/world/greybox_map.tscn" id="4_map"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="5_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/job_screen.tscn" id="6_job"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.32, 0.55, 0.86, 1)
@@ -38,3 +39,5 @@ shadow_enabled = true
 [node name="PauseMenu" parent="." instance=ExtResource("1_pause")]
 
 [node name="Hud" parent="." instance=ExtResource("2_hud")]
+
+[node name="JobScreen" parent="." instance=ExtResource("6_job")]

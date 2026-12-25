@@ -37,7 +37,7 @@ never as an empty stub. Planned for v0.1:
 | EconomyManager   | 2    | Integer balance, transaction history             |
 | SaveManager      | 3    | Versioned JSON, backup, validation, registry     |
 | PlayerState      | 4    | Saved position and facing; read by the player on spawn |
-| JobManager       | 5    | Job runs, unique shift ids, rewards              |
+| JobManager       | 5    | Shift state, tray, timer, unique shift ids, completed shifts |
 | InventoryManager | 6    | Items, quantities, weight, capacity, equipment   |
 | SurvivalManager  | 8    | Health, energy, hunger, hydration (0 to 100)     |
 | TimeManager      | 9    | Game clock, day/night, sleeping                  |
@@ -76,7 +76,8 @@ job or item does not need new logic.
 | Resource      | Key fields                                              |
 | ------------- | ------------------------------------------------------- |
 | `ItemData`    | id, name, price, weight, category, equippable, effect values |
-| `JobData`     | id, name, full reward, minimum reward ratio, order count |
+| `ProductData` | id, name, icon shape, colour, accent colour             |
+| `JobData`     | id, name, full reward, minimum reward percent, products, items per order (its length is the order count), base and per-item seconds, feedback seconds |
 | `TrailData`   | id, name, difficulty, checkpoint/discovery ids          |
 | `CampingData` | rental price (500), duration, energy after sleep (70 rented / 100 owned) |
 
@@ -107,6 +108,39 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
 - Mouse: captured when the world loads and on Resume; visible in menus, in the
   pause menu, and after leaving the world. Losing window focus opens the pause
   menu (only in the world, only if not already paused).
+
+## Cafe job (step 5)
+
+- `JobRules` (static, no nodes) holds the rules: order check (order of items
+  does not matter, extra or missing items are wrong), order generation, time
+  limit, score and reward. `JobManager` holds one shift's state and the saved
+  list of completed shifts. The UI holds neither.
+- Shift: ORDER (timer runs) -> FEEDBACK (answer shown) -> next customer ...
+  -> done. Orders grow 1, 1, 2, 2, 3 items, all from `cafe_assistant.tres`.
+- Score = share of ordered items served in correct orders (0 to 100, rounded
+  down). Reward = 0 if no order was correct, else from `min_reward_percent` of
+  the full reward (score 0) up to all of it (score 100), integer maths, rounded
+  down. Wrong and late orders count the same.
+- Each shift gets an id from a saved counter. The shift ends (state IDLE, id
+  cleared) before the reward is paid, so it can pay only once. Cancel,
+  leaving the world, New Game and loading all end a shift without pay. A
+  running shift is never saved. Save section `jobs`:
+  `{"next_shift_id": int, "completed": [{id, job_id, score, reward}]}` (last
+  50). A save without it loads with defaults.
+- Timer: `JobManager` is pausable and ticks in `_process` (frame delta capped
+  at 0.25 s), so the game's pause stops it. `set_timer_held()` stops it while
+  the "Quit shift?" question is open.
+- Job screen (CanvasLayer 5, below the pause menu on layer 10): opening it
+  sets the Player's `process_mode` to DISABLED (movement, camera and E stop),
+  frees the mouse and hides the HUD prompt. Closing (Done, or a confirmed
+  quit) reverses all of that. Keys 1 to 9 toggle products and Enter serves;
+  they are read in `_input` and marked handled, and the buttons take no
+  keyboard focus, so one press acts once.
+- Esc: opens the pause menu (it never cancels a shift); Resume keeps the
+  mouse free while the job screen is open (`capture_mouse_on_resume`). While
+  the quit question is open, Esc closes only the question. Losing window focus
+  opens the pause menu as usual. Pause menu Save during a shift saves the
+  game without the shift and says so.
 
 ## Save flow (step 3)
 

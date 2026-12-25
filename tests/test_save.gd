@@ -6,6 +6,7 @@ extends "res://tests/base_test_case.gd"
 
 const SaveScript: GDScript = preload("res://scripts/systems/save_manager.gd")
 const EconomyScript: GDScript = preload("res://scripts/systems/economy_manager.gd")
+const JobScript: GDScript = preload("res://scripts/systems/job_manager.gd")
 const TEST_PATH: String = "user://tests/save.json"
 
 ## A tiny second manager, to prove loading is all or nothing.
@@ -365,3 +366,81 @@ func test_autoload_exists_and_uses_real_path() -> void:
 	assert_true(autoload != null, "SaveManager Autoload is missing")
 	if autoload != null:
 		assert_eq(autoload.save_path, "user://save.json")
+
+
+# ---- Jobs (step 5) ---------------------------------------------------------
+
+## A JobManager registered as "jobs", paying into the given economy.
+func _make_jobs(save: Node, economy: Node) -> Node:
+	var jobs: Node = JobScript.new()
+	jobs.economy = economy
+	_nodes.append(jobs)
+	assert_true(save.register(&"jobs", jobs))
+	return jobs
+
+
+func _finish_perfect_shift(jobs: Node) -> void:
+	var job: JobData = load("res://resources/jobs/cafe_assistant.tres")
+	jobs.start_shift(job)
+	for index: int in job.order_item_counts.size():
+		for id: String in jobs.get_current_order():
+			jobs.toggle_product(id)
+		jobs.submit_order()
+		jobs.tick(job.feedback_seconds + 0.01)
+
+
+func test_old_save_without_jobs_section_still_loads() -> void:
+	var save: Node = _make_save()
+	var economy: Node = _make_economy(save)
+	var jobs: Node = _make_jobs(save, economy)
+	_finish_perfect_shift(jobs)
+	assert_eq(jobs.get_completed_shifts().size(), 1)
+	_write(TEST_PATH, _economy_json(4200))
+	var result: Dictionary = save.load_game()
+	assert_true(result["ok"], "an old save has no jobs section")
+	assert_eq(economy.balance, 4200)
+	assert_eq(jobs.get_completed_shifts().size(), 0, "missing section gives defaults")
+	assert_eq(jobs.start_shift(load("res://resources/jobs/cafe_assistant.tres")), 1)
+
+
+func test_jobs_survive_save_and_load() -> void:
+	var save: Node = _make_save()
+	var economy: Node = _make_economy(save)
+	var jobs: Node = _make_jobs(save, economy)
+	_finish_perfect_shift(jobs)
+	assert_eq(economy.balance, 2500)
+	assert_true(save.save_game()["ok"])
+	jobs.reset()
+	economy.reset()
+	assert_true(save.load_game()["ok"])
+	assert_eq(economy.balance, 2500)
+	var done: Array[Dictionary] = jobs.get_completed_shifts()
+	assert_eq(done.size(), 1)
+	assert_eq(done[0]["reward"], 1500)
+	assert_eq(jobs.start_shift(load("res://resources/jobs/cafe_assistant.tres")), 2)
+
+
+func test_unfinished_shift_is_not_saved_and_pays_nothing() -> void:
+	var save: Node = _make_save()
+	var economy: Node = _make_economy(save)
+	var jobs: Node = _make_jobs(save, economy)
+	jobs.start_shift(load("res://resources/jobs/cafe_assistant.tres"))
+	for id: String in jobs.get_current_order():
+		jobs.toggle_product(id)
+	jobs.submit_order()
+	assert_true(save.save_game()["ok"], "saving during a shift is allowed")
+	assert_true(save.load_game()["ok"])
+	assert_false(jobs.is_shift_active(), "loading ends the shift")
+	assert_eq(economy.balance, 1000)
+	assert_eq(jobs.get_completed_shifts().size(), 0)
+
+
+func test_bad_jobs_section_makes_the_whole_load_fail() -> void:
+	var save: Node = _make_save()
+	var economy: Node = _make_economy(save)
+	_make_jobs(save, economy)
+	_write(TEST_PATH, JSON.stringify({"version": 1, "managers": {
+			"economy": {"balance": 9000, "next_id": 1, "history": []},
+			"jobs": {"next_shift_id": -4, "completed": []}}}))
+	assert_false(save.load_game()["ok"])
+	assert_eq(economy.balance, 1000, "nothing was applied")

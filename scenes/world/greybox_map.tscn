@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/world/test_crate.gd" id="1_crate"]
+[ext_resource type="Script" path="res://scripts/world/cafe_counter.gd" id="2_counter"]
+[ext_resource type="Resource" path="res://resources/jobs/cafe_assistant.tres" id="3_job"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_steep"]
 albedo_color = Color(0.8, 0.35, 0.3, 1)
@@ -193,6 +195,23 @@ size = Vector3(1, 3, 1)
 [sub_resource type="BoxMesh" id="Mesh_23"]
 material = SubResource("Mat_block")
 size = Vector3(1, 3, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_counter"]
+albedo_color = Color(0.55, 0.35, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_awning"]
+albedo_color = Color(0.75, 0.2, 0.2, 1)
+
+[sub_resource type="BoxShape3D" id="Shape_counter"]
+size = Vector3(3, 1.1, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_counter"]
+material = SubResource("Mat_counter")
+size = Vector3(3, 1.1, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_awning"]
+material = SubResource("Mat_awning")
+size = Vector3(3.4, 0.15, 1.6)
 
 [node name="GreyboxMap" type="Node3D"]
 
@@ -467,3 +486,20 @@ mesh = SubResource("Mesh_23")
 
 [node name="Collision" type="CollisionShape3D" parent="Pillar4"]
 shape = SubResource("Shape_23")
+
+[node name="CafeCounter" type="StaticBody3D" parent="." groups=["interactables"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.55, 10)
+collision_layer = 5
+script = ExtResource("2_counter")
+prompt_text = "Cafe counter"
+job = ExtResource("3_job")
+
+[node name="Mesh" type="MeshInstance3D" parent="CafeCounter"]
+mesh = SubResource("Mesh_counter")
+
+[node name="Collision" type="CollisionShape3D" parent="CafeCounter"]
+shape = SubResource("Shape_counter")
+
+[node name="Awning" type="MeshInstance3D" parent="CafeCounter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
+mesh = SubResource("Mesh_awning")

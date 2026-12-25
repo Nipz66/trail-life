@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ProductData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/product_data.gd" id="1_product"]
+
+[resource]
+script = ExtResource("1_product")
+id = "fish_bun"
+display_name = "Fish bun"
+shape = 3
+color = Color(0.85, 0.55, 0.25, 1)
+accent_color = Color(0.2, 0.3, 0.45, 1)

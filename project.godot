@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 SaveManager="*res://scripts/systems/save_manager.gd"
 EconomyManager="*res://scripts/systems/economy_manager.gd"
+JobManager="*res://scripts/systems/job_manager.gd"
 PlayerState="*res://scripts/systems/player_state.gd"
 
 [display]
