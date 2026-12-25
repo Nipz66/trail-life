@@ -83,18 +83,34 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
 
 ## Save flow (step 3)
 
-1. Each stateful manager implements `to_dict() -> Dictionary` and
-   `from_dict(data: Dictionary) -> bool`, and registers with SaveManager.
-2. Save: SaveManager builds `{ "version": N, "managers": { name: dict } }`,
-   writes it to `user://save.tmp`, copies the old save to the backup,
-   then replaces `user://save.json` with the temp file.
-3. Load: parse JSON, check version, then validate every manager's data
-   (types and ranges) before applying any of it. JSON numbers come back as
-   floats, so money and quantities are converted to `int`.
-4. If the save is corrupted, try the backup; if both fail, show a clear
-   message and keep the current state.
-5. Triggers: Save in the pause menu, and an autosave after sleeping.
-   Saves never contain executable content.
+Files: `user://save.json` (main), `user://save.backup.json`, and
+`user://save.tmp` while writing. Tests point SaveManager at `user://tests/`.
+
+1. A stateful manager registers in `_ready()`:
+   `SaveManager.register(&"economy", self)`. It must have
+   `to_dict()`, `validate_dict(data) -> bool` (no side effects),
+   `from_dict(data) -> bool` and `reset()` (its New Game defaults).
+   `validate_dict` and `from_dict` share one parser so they cannot disagree.
+2. File format: `{ "version": 1, "managers": { key: dict } }`.
+3. Save: write `save.tmp`, read it back and validate it. If the current
+   main save is valid, rename it to the backup (a damaged main save never
+   replaces a good backup). Then rename `save.tmp` to `save.json`. If that
+   last rename fails, the old main save is copied back from the backup.
+   Windows may refuse to rename onto an existing file, so the replace helper
+   removes the target and retries.
+4. Load is all or nothing: parse, check the version (whole number, 1 up to
+   the current version, 1 MB size cap), then validate every present section
+   before any manager changes. A section missing from an older save gives
+   that manager `reset()`. Unknown sections are ignored.
+5. If the main file fails, the backup is tried the same way. If both fail,
+   the player gets a clear message and no manager changes.
+6. New Game calls `reset_all()` and never deletes a save file. The old save
+   is replaced only when the player saves again. The menu asks first if the
+   main save or the backup exists.
+7. Triggers: Save in the pause menu. The autosave after sleeping comes with
+   TimeManager (step 9). Saves never contain executable content.
+
+Results are `{ok, message}` dictionaries so UI shows the text as it is.
 
 ## Tests
 
@@ -106,4 +122,4 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
 - Asserts: `assert_true`, `assert_false`, `assert_eq` (type-strict, so
   `1000` is not `1000.0`).
 - Tests reset manager state themselves and must never touch the real
-  save file: SaveManager will take a path, and tests use a test-only path.
+  save file: SaveManager has a `save_path`, tests use a path under `user://tests/`, and the runner fails if the real save files changed during the run.

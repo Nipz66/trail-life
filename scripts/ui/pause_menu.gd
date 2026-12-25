@@ -5,13 +5,16 @@ extends CanvasLayer
 const MAIN_MENU_SCENE: String = "res://scenes/main/main_menu.tscn"
 
 @onready var _resume_button: Button = %ResumeButton
+@onready var _save_button: Button = %SaveButton
 @onready var _main_menu_button: Button = %MainMenuButton
+@onready var _status_label: Label = %StatusLabel
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
 	_resume_button.pressed.connect(_on_resume_pressed)
+	_save_button.pressed.connect(_on_save_pressed)
 	_main_menu_button.pressed.connect(_on_main_menu_pressed)
 
 
@@ -25,11 +28,17 @@ func _set_paused(paused: bool) -> void:
 	get_tree().paused = paused
 	visible = paused
 	if paused:
+		_status_label.text = ""
 		_resume_button.grab_focus()
 
 
 func _on_resume_pressed() -> void:
 	_set_paused(false)
+
+
+func _on_save_pressed() -> void:
+	var result: Dictionary = SaveManager.save_game()
+	_status_label.text = result["message"]
 
 
 func _on_main_menu_pressed() -> void:

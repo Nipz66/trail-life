@@ -6,6 +6,10 @@ extends Node
 const TEST_DIR: String = "res://tests"
 const TEST_CASE_PATH: String = "res://tests/base_test_case.gd"
 const SELF_NAME: String = "test_runner.gd"
+## The real save files. The run fails if a test changes any of them.
+const REAL_SAVE_FILES: Array[String] = [
+	"user://save.json", "user://save.backup.json", "user://save.tmp",
+]
 
 
 ## Counts script runtime errors (not push_error calls), so a test that
@@ -49,6 +53,7 @@ func _run_all(error_counter: ScriptErrorCounter) -> int:
 	var test_case_script: Script = load(TEST_CASE_PATH)
 	var passed: int = 0
 	var failed: int = 0
+	var save_files_before: Dictionary = _snapshot_real_saves()
 
 	for path: String in files:
 		var script: GDScript = load(path) as GDScript
@@ -79,9 +84,21 @@ func _run_all(error_counter: ScriptErrorCounter) -> int:
 					printerr("  FAIL %s" % failure)
 				failed += 1
 
+	if _snapshot_real_saves() != save_files_before:
+		printerr("FAIL tests changed the real save files in user://")
+		failed += 1
+
 	print("")
 	print("%d passed, %d failed" % [passed, failed])
 	return 0 if failed == 0 and passed > 0 else 1
+
+
+## Existence and content hash of each real save file.
+func _snapshot_real_saves() -> Dictionary:
+	var snapshot: Dictionary = {}
+	for path: String in REAL_SAVE_FILES:
+		snapshot[path] = FileAccess.get_md5(path) if FileAccess.file_exists(path) else ""
+	return snapshot
 
 
 func _find_test_files() -> PackedStringArray:
