@@ -19,7 +19,7 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2
 sky = SubResource("Sky_main")
-tonemap_mode = 2
+tonemap_mode = 0
 
 [node name="GameWorld" type="Node3D"]
 script = ExtResource("3_world")

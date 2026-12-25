@@ -256,6 +256,9 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   (original: sharp summit, notch, lower west shoulder) at (80, -695), 170 m
   high. The rings dip around it, and it sits 13 to 14 degrees up from the
   spawn and the gate, inside the default camera view (tested).
+- Tonemap: linear (`tonemap_mode = 0` in `game_world.tscn`). Filmic roughly doubled
+  the brightness and saturation of the palette colours; linear shows them close to
+  their swatch values in sun.
 - Lighting: `WorldLighting` (in `game_world.tscn`) applies a `LightingProfile`
   (`resources/lighting/morning.tres`: sun colour, energy, direction, sky,
   ambient, fog) to the Sun and Environment. Those values live only in the
