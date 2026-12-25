@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/world/village_building.gd" id="1_building"]
 [ext_resource type="Script" path="res://scripts/world/interactable.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/world/counter_goods.gd" id="3_goods"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_wood"]
 albedo_color = Color(0.4196, 0.2745, 0.1882, 1)
@@ -11,10 +12,6 @@ roughness = 1.0
 albedo_color = Color(0.9137, 0.851, 0.6588, 1)
 roughness = 1.0
 
-[sub_resource type="StandardMaterial3D" id="Mat_jar"]
-albedo_color = Color(0.9490, 0.9373, 0.9020, 1)
-roughness = 1.0
-
 [sub_resource type="BoxMesh" id="Mesh_counter"]
 material = SubResource("Mat_wood")
 size = Vector3(3, 1, 0.8)
@@ -22,14 +19,6 @@ size = Vector3(3, 1, 0.8)
 [sub_resource type="BoxMesh" id="Mesh_top"]
 material = SubResource("Mat_top")
 size = Vector3(3.1, 0.06, 0.9)
-
-[sub_resource type="CylinderMesh" id="Mesh_jar"]
-material = SubResource("Mat_jar")
-top_radius = 0.1
-bottom_radius = 0.1
-height = 0.28
-radial_segments = 8
-rings = 1
 
 [sub_resource type="BoxShape3D" id="Shape_counter"]
 size = Vector3(3, 1, 0.8)
@@ -59,17 +48,10 @@ mesh = SubResource("Mesh_counter")
 position = Vector3(0, 0.53, 0)
 mesh = SubResource("Mesh_top")
 
-[node name="Jar1" type="MeshInstance3D" parent="ShopCounter"]
-position = Vector3(-1.0, 0.7, -0.1)
-mesh = SubResource("Mesh_jar")
-
-[node name="Jar2" type="MeshInstance3D" parent="ShopCounter"]
-position = Vector3(-0.7, 0.7, -0.1)
-mesh = SubResource("Mesh_jar")
-
-[node name="Jar3" type="MeshInstance3D" parent="ShopCounter"]
-position = Vector3(-0.4, 0.7, -0.1)
-mesh = SubResource("Mesh_jar")
+[node name="Goods" type="Node3D" parent="ShopCounter"]
+position = Vector3(0, 0.56, 0)
+script = ExtResource("3_goods")
+kind = 1
 
 [node name="Collision" type="CollisionShape3D" parent="ShopCounter"]
 shape = SubResource("Shape_counter")

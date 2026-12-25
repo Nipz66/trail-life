@@ -208,12 +208,18 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   z=-57.5            [closed trail gate] y 4.6, walls to the edge
          tea terraces  |  trail ramp (red earth, 2.5 m)  |  tea terraces
   z=-24  ====== railway (ballast bed 0.3 m, level crossing x=0) ======
-  z=-6   House3 (-14)          road 5 m              House4 (14)
+  z=-6   House3 (-14)    road 5 m (bends to x 1.1)   House4 (14)
   z=14   Cafe (-8.5) 9x6 + veranda   Kade (7) 5x4 + awning
   z=15   House5 (-23)          cross lane z=23       House6 (22)
   z=32   House1 (-13)    SPAWN (0, 0.05, 32), faces north    House2 (13.5)
-  z=45..60  gentle grass rise; road leaves south (blocked by the wall)
+  z=45..60  gentle grass rise; road bends east and leaves south (wall)
   ```
+  The road and trail follow one line, `TerrainShape.axis_x(z)` (a smooth
+  cubic through `AXIS_POINTS`): x = 0 at the spawn, at the crossing and on
+  the trail ramp, a slight bow north of the shops, a bend east past z = 36
+  and out of sight behind a hill. Outside the map the hills along the road
+  and the trail fall to 35% in wide saddles (6 to 55 m from the line), not
+  narrow cuts.
   Terraces east and west of |x| = 33 and north of z = -30: 1.5 m banks rising
   0.75 m (27 degrees) and 3 m flat treads, aligned to the 1.5 m mesh grid.
   Railway cutting blends over 10 m. Every slope inside is under 40 degrees
@@ -223,27 +229,58 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   scenes; the scripts are `@tool`, so the editor shows the village):
   `TerrainShape` (pure height functions), `VillageTerrain` (1.5 m cells inside
   the square, 6 m outside to 150 m, stitched without cracks; one concave
-  collision shape from the same triangles; road and paths as strips 2-3 cm
-  above it, no collision), `VillageBuilding` (walls, plinth, hip or shed roof,
+  collision shape from the same triangles; road and laterite paths as
+  strips 2-3.5 cm above it, no collision), `VillageBuilding` (walls, plinth, hip or shed roof,
   veranda, shop front; core collision is one solid box, so buildings are not
-  enterable), `VillagePlants`, `Railway`, `TrailGate`, `SignBoard`,
-  `DistantScenery`. `MeshKit` builds flat-shaded, vertex-coloured meshes; one
-  mesh per building.
-- Colours: `VillagePalette` has 12 swatches; everything uses them or their
+  enterable), `VillagePlants`, `VillageProps`, `Railway`, `TrailGate`,
+  `SignBoard`, `DistantScenery`, `CounterGoods`. `MeshKit` builds
+  flat-shaded, vertex-coloured meshes; one mesh per building.
+- Lanes (`VillageTerrain.LANES`): each names its building, starts in the
+  middle of the road (the road is drawn on top, so there is no square end or
+  gap), follows a Catmull-Rom curve with slightly uneven edges and patchy
+  laterite colour, and ends under that building's veranda floor (tested).
+  The cafe and kade have short aprons.
+- Tea: two rows along the contour of every 3 m tread (0.8 m and 2.2 m into
+  it), bushes 0.72 m apart; where terraces meet, the higher terrace owns the
+  spot. Trees: eucalyptus on the terraces; coconut palms, banana clumps and
+  jackfruit-like round trees by the houses; outside the map round trees and
+  eucalyptus nearby, pines only 35 m or more past the edge.
+- Props (`VillageProps`, one mesh): power poles west of the road with wires
+  and three service drops, a three-wheeler (4.9, 26.8), a bicycle on House2,
+  a clothes line behind House1, flower pots on the verandas, a king coconut
+  stand by the kade (4.4, 10.2). Only poles, the three-wheeler, the stand and
+  the clothes-line posts collide, each a solid at least 1.9 m tall.
+  `CounterGoods` puts goods on both counters (one mesh each, no collision).
+- Distant scenery: four blue rings (fog off; the haze is in the colours),
+  mist bands low between them and in the saddles, and the landmark peak
+  (original: sharp summit, notch, lower west shoulder) at (80, -695), 170 m
+  high. The rings dip around it, and it sits 13 to 14 degrees up from the
+  spawn and the gate, inside the default camera view (tested).
+- Lighting: `WorldLighting` (in `game_world.tscn`) applies a `LightingProfile`
+  (`resources/lighting/morning.tres`: sun colour, energy, direction, sky,
+  ambient, fog) to the Sun and Environment. Those values live only in the
+  profile; step 9 adds more profiles. Fog is depth fog (clear to 45 m); height
+  fog was tried and fogged the plateau, the lowest ground.
+- Colours: `VillagePalette` has 12 swatches (RED_EARTH is laterite #9A5B3C); everything uses them or their
   shades. Vertex colours are stored linear (the Compatibility renderer does
   not convert them). Counters and the sky copy the hex values.
 - Counters: the cafe and shop counters stand on the veranda in front of each
   building's shop opening (same scripts and groups as before). The gate is an
   `Interactable` with the prompt "The trail is not open yet." and does
   nothing else.
-- Signs use Label3D with the system font fallback for Sinhala.
-- Rendering budget (busiest view): 150,000 triangles and 250 draw calls for
-  the whole village including terrain (tested from the scene). One shadow
-  light (the Sun: 2 splits, 50 m, 2048 atlas, low filter). Tea bushes are
+- Signs use Label3D with the system font fallback for Sinhala. Boards are
+  2.4 x 0.95 m by default with the posts behind them; text scales with the
+  board height.
+- Rendering budget: 250,000 triangles and 200 draw calls for the whole
+  village including terrain (tested from the scene), and at least 60 average
+  FPS in every capture view. One shadow light (the Sun: 2 blended splits,
+  42 m, 2048 atlas, soft filter quality 3, blur 1.5). Tea bushes are
   MultiMeshes in 30 m tiles (visible to 110 m) with no shadows and no
   collision; trees inside the map have trunk collision.
 - `tools/capture_views.tscn` (run in a window) measures FPS at fixed views
   and during a sprint, and saves screenshots to `user://step7_screenshots/`.
+  Camera input is switched off while it runs, so every view uses the default
+  distance and pitch.
 
 ## Save flow (step 3)
 

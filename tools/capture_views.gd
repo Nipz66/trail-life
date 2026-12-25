@@ -70,9 +70,13 @@ func _open_world(path: String) -> void:
 	add_child(_world)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	# The window takes focus on a laptop in use; stray mouse moves must not
-	# turn the camera.
+	# The window takes focus on a laptop in use; stray mouse moves and wheel
+	# turns must not turn or zoom the camera (every view uses the default
+	# distance and pitch).
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var player: Node = _world.get_node_or_null("Player")
+	if player != null:
+		(player as PlayerMovement).camera_rig.set_process_unhandled_input(false)
 
 
 func _close_world() -> void:

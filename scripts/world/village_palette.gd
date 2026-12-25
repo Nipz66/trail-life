@@ -14,7 +14,7 @@ enum Swatch {
 }
 
 const COLOURS: Array[Color] = [
-	Color("a5532f"),  # RED_EARTH: paths and terrace banks
+	Color("9a5b3c"),  # RED_EARTH: laterite paths and terrace banks
 	Color("4a4a4e"),  # ROAD: tarmac, ballast, rails
 	Color("6e9a4b"),  # GRASS
 	Color("2f6b3a"),  # TEA: tea bushes, dark foliage
@@ -28,13 +28,20 @@ const COLOURS: Array[Color] = [
 	Color("2b2622"),  # SHADOW: glass, openings, water tanks
 ]
 
-## Sky and distance colours (not part of the village palette).
-const SKY_TOP: Color = Color("6f9cc8")
-const SKY_HORIZON: Color = Color("c9d6df")
-const MIST: Color = Color("dde4e8")
-const MOUNTAIN_NEAR: Color = Color("3f5f52")
-const MOUNTAIN_MID: Color = Color("6c8494")
-const MOUNTAIN_FAR: Color = Color("9bacba")
+## Distance colours (not part of the village palette). The sky, sun,
+## ambient light and fog live in a LightingProfile, not here. Distant meshes
+## ignore fog, so their haze is painted in: each layer further away is paler
+## and bluer, and every layer fades to MIST at its foot.
+const MIST: Color = Color("d3e0ea")
+const MOUNTAIN_LAYERS: Array[Color] = [
+	Color("62849e"),  # nearest ridge
+	Color("7e9db7"),
+	Color("9bb5cb"),
+	Color("b8cbdc"),  # farthest ridge
+]
+## The landmark peak: a lit east face and a shaded west face.
+const PEAK_LIT: Color = Color("8aa7c3")
+const PEAK_SHADED: Color = Color("6683a1")
 
 static var _materials: Dictionary = {}
 
@@ -59,13 +66,14 @@ static func solid_material() -> StandardMaterial3D:
 		return material)
 
 
-## Unshaded, vertex-coloured material for the distant mountains. Fog still
-## applies, so far layers fade into the mist.
+## Unshaded, vertex-coloured material for the distant mountains. Fog is off
+## (the haze is in the vertex colours), so the far ridges stay blue.
 static func distant_material() -> StandardMaterial3D:
 	return _cached(&"distant", func() -> StandardMaterial3D:
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.vertex_color_use_as_albedo = true
+		material.disable_fog = true
 		return material)
 
 
@@ -78,6 +86,7 @@ static func mist_material() -> StandardMaterial3D:
 		material.vertex_color_use_as_albedo = true
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		material.disable_fog = true
 		return material)
 
 

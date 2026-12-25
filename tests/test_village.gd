@@ -1,8 +1,9 @@
 extends "res://tests/base_test_case.gd"
 ## Village map tests (step 7): map limits, spawn, counters and gate, the
 ## saved-position check, collision matching the drawn ground, the triangle
-## and draw-call budget, and a walkability scan for spots that trap the
-## player. Each test builds its own village and waits one physics frame,
+## and draw-call budget, a walkability scan for spots that trap the player,
+## the bending road, lanes reaching their buildings, a clear road, and the
+## landmark peak sitting inside the default view. Each test builds its own village and waits one physics frame,
 ## because large collision shapes are only queryable after the physics
 ## server has synced. PlayerState is restored after every test.
 
@@ -10,8 +11,10 @@ const VillageScene: PackedScene = preload("res://scenes/world/village.tscn")
 const PlayerScene: PackedScene = preload("res://scenes/player/player.tscn")
 const MovementScript: GDScript = preload("res://scripts/player/player_movement.gd")
 
-const TRIANGLE_BUDGET: int = 150000
-const DRAW_CALL_BUDGET: int = 250
+## Budget for the whole village (stricter than per view, which is measured
+## with tools/capture_views).
+const TRIANGLE_BUDGET: int = 250000
+const DRAW_CALL_BUDGET: int = 200
 ## Walkability scan: the jump is treated as reaching 1.6 m when getting
 ## somewhere, but only 0.9 m when getting back out (a safe margin).
 const REACH_CLIMB: float = 1.6
@@ -324,6 +327,87 @@ func _is_open(space: PhysicsDirectSpaceState3D, a: int, b: int, size: int, origi
 			break
 	cache[key] = open
 	return open
+
+
+# --- Road, lanes and landmark ---------------------------------------------
+
+func test_road_bends_but_meets_the_spawn_and_the_crossing() -> void:
+	assert_true(absf(TerrainShape.axis_x(32.0)) < 0.05, "the road passes the spawn")
+	assert_true(absf(TerrainShape.axis_x(TerrainShape.ROAD_NORTH_Z)) < 0.01, "the road meets the crossing")
+	var widest: float = 0.0
+	var z: float = TerrainShape.ROAD_NORTH_Z
+	while z <= 40.0:
+		widest = maxf(widest, absf(TerrainShape.axis_x(z)))
+		z += 0.5
+	assert_true(widest > 0.8 and widest < 2.0, "a slight bend inside the village (%.2f m)" % widest)
+	z = -60.0
+	while z <= TerrainShape.ROAD_NORTH_Z:
+		assert_true(absf(TerrainShape.axis_x(z)) < 0.15, "the trail stays on its ramp at z %.1f" % z)
+		z += 1.0
+
+
+func test_every_lane_reaches_its_building() -> void:
+	var village: GameMap = await _add_village()
+	var buildings: Array[VillageBuilding] = []
+	for node: Node in village.find_children("*", "", true, false):
+		if node is VillageBuilding:
+			buildings.append(node)
+	for lane: Dictionary in VillageTerrain.LANES:
+		var target: Node = village.get_node(String(lane["to"]))
+		var building: VillageBuilding = target as VillageBuilding if target is VillageBuilding \
+				else target.get_node("Building") as VillageBuilding
+		var line: Array[Vector2] = VillageTerrain.smooth_line(
+				VillageTerrain.lane_points(lane), VillageTerrain.LANE_STEP)
+		assert_true(TerrainShape.distance_to_axis(line[0].x, line[0].y) < 0.01,
+				"the lane to %s starts in the middle of the road" % lane["to"])
+		var end: Vector3 = building.to_local(Vector3(line.back().x, 0, line.back().y))
+		var half_d: float = building.depth * 0.5
+		assert_true(absf(end.x) <= building.width * 0.5 - 0.3
+				and end.z >= half_d and end.z <= half_d + building.veranda_depth,
+				"the lane to %s ends under its veranda (local %s)" % [lane["to"], end])
+		# No lane runs under a wall.
+		for p: Vector2 in line:
+			for other: VillageBuilding in buildings:
+				var local: Vector3 = other.to_local(Vector3(p.x, 0, p.y))
+				assert_false(absf(local.x) < other.width * 0.5 and absf(local.z) < other.depth * 0.5,
+						"the lane to %s passes under %s at %s" % [lane["to"], other.get_parent().name, p])
+
+
+func test_props_and_plants_keep_the_road_clear() -> void:
+	var village: GameMap = await _add_village()
+	var clear: float = TerrainShape.ROAD_HALF + 0.4
+	for body_name: String in ["Props", "Plants/TreeTrunks"]:
+		for shape: Node in village.get_node(body_name).get_children():
+			if shape is CollisionShape3D:
+				var p: Vector3 = (shape as CollisionShape3D).global_position
+				if TerrainShape.is_inside_play(p.x, p.z):
+					assert_true(TerrainShape.distance_to_axis(p.x, p.z) > clear,
+							"%s solid at %s is off the road" % [body_name, p])
+	# Tea (MultiMesh transforms cannot be read back headless, so test the
+	# placement rule along the whole road and trail).
+	var z: float = -59.0
+	while z <= 59.0:
+		for offset: float in [-clear, -1.5, 0.0, 1.5, clear]:
+			var x: float = TerrainShape.axis_x(z) + offset
+			for step: int in 13:
+				for east_west: bool in [true, false]:
+					assert_false(VillagePlants.is_tea_spot(x, z, step, east_west),
+							"no tea on the road at (%.1f, %.1f)" % [x, z])
+		z += 0.5
+
+
+## The default camera looks 20 degrees down with a 70 degree view, so the top
+## of the screen is 15 degrees above the horizon. The landmark must sit
+## inside that, above the hills, from the spawn and from the trail gate.
+func test_landmark_peak_is_in_the_default_view() -> void:
+	var summit: Vector3 = Vector3(DistantScenery.PEAK_POSITION.x, DistantScenery.PEAK_HEIGHT,
+			DistantScenery.PEAK_POSITION.y)
+	for camera: Vector3 in [Vector3(0, 3.2, 36.7), Vector3(0, 6.0, -42.3)]:
+		# Inside the frame and above the nearer rings and hills.
+		var flat: float = Vector2(summit.x - camera.x, summit.z - camera.z).length()
+		var elevation: float = rad_to_deg(atan2(summit.y - camera.y, flat))
+		assert_true(elevation > 11.0 and elevation < 14.5,
+				"the summit is %.1f degrees up from %s" % [elevation, camera])
 
 
 # --- Budget and palette ----------------------------------------------------

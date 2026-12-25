@@ -6,35 +6,52 @@ extends StaticBody3D
 ##   (6 m cells) outside it, stitched without cracks, as one draw call;
 ## - one collision shape made from exactly the same triangles, so feet and
 ##   ground always match;
-## - the road and the red-earth paths as thin strips just above the ground
-##   (no collision, so they add no ledges).
+## - the tarmac road and the laterite trail along TerrainShape's bending
+##   axis, and laterite lanes to every house, the cafe and the kade, as thin
+##   strips just above the ground (no collision, so they add no ledges).
+## Lanes are smooth curves with slightly uneven edges and patchy colour. Each
+## starts at the middle of the road, under the tarmac (so it joins without a
+## square end or a gap), and ends under its building's veranda floor.
 ## Generated nodes have no owner, so they are never saved into the scene.
 
-## Strips float this high above the ground (enough to avoid flicker).
-const PATH_LIFT: float = 0.02
-const LANE_LIFT: float = 0.03
+## Strips float this high above the ground (enough to avoid flicker). The
+## road is on top, so lanes and the trail can run under its edges.
+const LANE_LIFT: float = 0.02
+const ROAD_LIFT: float = 0.035
 const OUTSIDE_LIFT: float = 0.3
 ## Faces steeper than this (normal.y below it) are bare terrace banks.
 const BANK_NORMAL_Y: float = 0.93
 
-## The tarmac road from the south edge to the railway crossing.
-const ROAD: Array[Vector2] = [Vector2(0, 148), Vector2(0, -22)]
-## The red-earth trail from the crossing up to the gate and on into the hills.
-const TRAIL: Array[Vector2] = [
-	Vector2(0, -22), Vector2(0, -60), Vector2(0, -76), Vector2(6, -96),
-	Vector2(2, -120), Vector2(-6, -146),
-]
 const TRAIL_WIDTH: float = 2.5
-## Red-earth lanes from the road to the houses (2 m wide).
-const LANES: Array = [
-	[Vector2(-2.5, 33), Vector2(-8.4, 33)],
-	[Vector2(2.5, 31), Vector2(8.4, 31)],
-	[Vector2(-2.5, -6), Vector2(-9.4, -6)],
-	[Vector2(2.5, -4), Vector2(9.4, -4)],
-	[Vector2(-2.5, 23), Vector2(-23, 23), Vector2(-23, 19.6)],
-	[Vector2(2.5, 23), Vector2(22, 23), Vector2(22, 19.6)],
+## Laterite lanes: the building they lead to (a node path in the village; its
+## VillageBuilding is the node itself or its "Building" child), the width,
+## and the curve's points after the start on the road axis. The last point
+## lies under the building's veranda.
+const LANES: Array[Dictionary] = [
+	{"to": "House1", "width": 2.0,
+		"points": [Vector2(-3.8, 33.6), Vector2(-6.4, 32.5), Vector2(-8.9, 33.0)]},
+	{"to": "House2", "width": 2.0,
+		"points": [Vector2(3.8, 30.4), Vector2(6.3, 31.6), Vector2(9.3, 31.0)]},
+	{"to": "House3", "width": 2.0,
+		"points": [Vector2(-3.6, -5.2), Vector2(-6.5, -6.6), Vector2(-9.8, -6.0)]},
+	{"to": "House4", "width": 2.0,
+		"points": [Vector2(4.6, -3.4), Vector2(7.0, -4.5), Vector2(9.8, -4.0)]},
+	{"to": "House5", "width": 2.0,
+		"points": [Vector2(-6.0, 23.3), Vector2(-12.0, 22.5), Vector2(-18.0, 23.3),
+			Vector2(-21.6, 22.6), Vector2(-23.0, 20.8), Vector2(-23.0, 19.0)]},
+	{"to": "House6", "width": 2.0,
+		"points": [Vector2(6.0, 22.7), Vector2(12.0, 23.5), Vector2(17.0, 22.7),
+			Vector2(20.6, 22.8), Vector2(22.0, 21.0), Vector2(22.0, 19.2)]},
+	{"to": "Cafe", "width": 2.6,
+		"points": [Vector2(-1.8, 14.4), Vector2(-3.7, 14.0)]},
+	{"to": "Kade", "width": 2.4,
+		"points": [Vector2(1.8, 14.2), Vector2(3.9, 14.5)]},
 ]
-const LANE_WIDTH: float = 2.0
+## How much lane edges wander (fraction of the half width) and how much the
+## laterite colour varies between patches.
+const LANE_WOBBLE: float = 0.16
+const LANE_COLOUR_SPREAD: float = 0.09
+const LANE_STEP: float = 0.6
 
 var _generated: Array[Node] = []
 
@@ -65,10 +82,20 @@ func build() -> void:
 	_add(collision)
 
 	var paths := MeshKit.new()
-	_add_strip(paths, ROAD, TerrainShape.ROAD_HALF * 2.0, VillagePalette.Swatch.ROAD, PATH_LIFT)
-	_add_strip(paths, TRAIL, TRAIL_WIDTH, VillagePalette.Swatch.RED_EARTH, LANE_LIFT)
-	for lane: Array in LANES:
-		_add_strip(paths, lane, LANE_WIDTH, VillagePalette.Swatch.RED_EARTH, LANE_LIFT)
+	var noise := FastNoiseLite.new()
+	noise.seed = 31
+	noise.frequency = 0.35
+	var road: Array[Vector2] = TerrainShape.road_line()
+	# Run the road a little past the crossing so it meets the planks.
+	road.append(Vector2(0.0, TerrainShape.ROAD_NORTH_Z - 1.5))
+	_add_ribbon(paths, road, TerrainShape.ROAD_HALF * 2.0, VillagePalette.Swatch.ROAD,
+			ROAD_LIFT, noise, 0.0, 0.035, 0.0)
+	_add_ribbon(paths, TerrainShape.trail_line(), TRAIL_WIDTH, VillagePalette.Swatch.RED_EARTH,
+			LANE_LIFT, noise, LANE_WOBBLE * 0.6, LANE_COLOUR_SPREAD, 50.0)
+	for index: int in LANES.size():
+		_add_ribbon(paths, smooth_line(lane_points(LANES[index]), LANE_STEP),
+				float(LANES[index]["width"]), VillagePalette.Swatch.RED_EARTH, LANE_LIFT,
+				noise, LANE_WOBBLE, LANE_COLOUR_SPREAD, 100.0 * float(index + 2))
 	var paths_mesh := MeshInstance3D.new()
 	paths_mesh.name = "PathsMesh"
 	paths_mesh.mesh = paths.commit(VillagePalette.solid_material())
@@ -187,30 +214,67 @@ func _ground_colour(center: Vector3, normal: Vector3, inside: bool) -> Color:
 	return VillagePalette.shade(VillagePalette.Swatch.GRASS, -0.15 + jitter)
 
 
-## A flat strip along a polyline, following the drawn ground. Each segment is
-## extended by half the width at both ends so corners are covered.
-func _add_strip(kit: MeshKit, line: Array, width: float,
-		swatch: VillagePalette.Swatch, lift: float) -> void:
+## A lane's control points, starting on the road axis.
+static func lane_points(lane: Dictionary) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for p: Vector2 in lane["points"]:
+		points.append(p)
+	var start_z: float = points[0].y
+	points.push_front(Vector2(TerrainShape.axis_x(start_z), start_z))
+	return points
+
+
+## A smooth curve through `points` (Catmull-Rom), about `step` metres apart.
+static func smooth_line(points: Array[Vector2], step: float) -> Array[Vector2]:
+	var result: Array[Vector2] = [points[0]]
+	var last: int = points.size() - 1
+	for i: int in last:
+		var p0: Vector2 = points[maxi(i - 1, 0)]
+		var p1: Vector2 = points[i]
+		var p2: Vector2 = points[i + 1]
+		var p3: Vector2 = points[mini(i + 2, last)]
+		var count: int = maxi(1, int(ceil(p1.distance_to(p2) / step)))
+		for k: int in range(1, count + 1):
+			var t: float = float(k) / float(count)
+			result.append(0.5 * (2.0 * p1 + (p2 - p0) * t
+					+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
+					+ (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t))
+	return result
+
+
+## A flat ribbon along `line`, following the drawn ground, split down the
+## middle so each half can take its own shade. `wobble` makes each edge
+## wander in and out (a fraction of the half width); `spread` varies the
+## colour from patch to patch. `offset` picks a different stretch of noise.
+func _add_ribbon(kit: MeshKit, line: Array[Vector2], width: float,
+		swatch: VillagePalette.Swatch, lift: float, noise: FastNoiseLite,
+		wobble: float, spread: float, offset: float) -> void:
 	var half_width: float = width * 0.5
-	for s: int in line.size() - 1:
-		var from: Vector2 = line[s]
-		var to: Vector2 = line[s + 1]
-		var direction: Vector2 = (to - from).normalized()
-		from -= direction * half_width
-		to += direction * half_width
-		var side: Vector2 = Vector2(-direction.y, direction.x) * half_width
-		var steps: int = maxi(1, int(ceil(from.distance_to(to) / 0.75)))
-		var prev_left: Vector3 = _strip_point(from + side, lift)
-		var prev_right: Vector3 = _strip_point(from - side, lift)
-		for k: int in range(1, steps + 1):
-			var p: Vector2 = from.lerp(to, float(k) / float(steps))
-			var left: Vector3 = _strip_point(p + side, lift)
-			var right: Vector3 = _strip_point(p - side, lift)
-			var hash_value: float = fposmod(float(k * 7 + s * 13) * 0.618, 1.0)
-			var color: Color = VillagePalette.shade(swatch, (hash_value - 0.5) * 0.06)
-			kit.quad(prev_left, left, right, prev_right, color, Vector3.UP)
-			prev_left = left
-			prev_right = right
+	var count: int = line.size()
+	var lefts: Array[Vector3] = []
+	var rights: Array[Vector3] = []
+	var centres: Array[Vector3] = []
+	var along: float = 0.0
+	for i: int in count:
+		if i > 0:
+			along += line[i].distance_to(line[i - 1])
+		var tangent: Vector2 = (line[mini(i + 1, count - 1)] - line[maxi(i - 1, 0)]).normalized()
+		var side: Vector2 = Vector2(-tangent.y, tangent.x)
+		var left: float = half_width * (1.0 + wobble * noise.get_noise_1d(offset + along * 1.7))
+		var right: float = half_width * (1.0 + wobble * noise.get_noise_1d(offset + 500.0 + along * 1.7))
+		lefts.append(_strip_point(line[i] + side * left, lift))
+		rights.append(_strip_point(line[i] - side * right, lift))
+		centres.append(_strip_point(line[i], lift))
+	along = 0.0
+	for i: int in range(1, count):
+		along += line[i].distance_to(line[i - 1])
+		var hash_value: float = fposmod(sin(float(i) * 12.9898 + offset * 0.31) * 43758.5453, 1.0)
+		var base: float = spread * noise.get_noise_1d(offset + 900.0 + along * 0.9)
+		var left_colour: Color = VillagePalette.shade(swatch, base + (hash_value - 0.5) * spread * 0.6)
+		var right_colour: Color = VillagePalette.shade(swatch,
+				base - (hash_value - 0.5) * spread * 0.6 + spread * 0.25 * noise.get_noise_1d(offset + along * 2.3))
+		kit.quad(lefts[i - 1], lefts[i], centres[i], centres[i - 1], left_colour, Vector3.UP)
+		kit.quad(centres[i - 1], centres[i], rights[i], rights[i - 1], right_colour, Vector3.UP)
 
 
 func _strip_point(p: Vector2, lift: float) -> Vector3:

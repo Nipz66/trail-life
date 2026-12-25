@@ -78,6 +78,22 @@ func block(center: Vector3, size: Vector3, color: Color) -> void:
 	box(Transform3D(Basis.IDENTITY, center), size, color)
 
 
+## A thin square beam from a to b (wires, frames, rails), with no end caps.
+func beam(a: Vector3, b: Vector3, thickness: float, color: Color) -> void:
+	var length: float = a.distance_to(b)
+	if length < 0.0001:
+		return
+	var forward: Vector3 = (b - a) / length
+	var up: Vector3 = Vector3.UP if absf(forward.y) < 0.95 else Vector3.RIGHT
+	var side: Vector3 = forward.cross(up).normalized() * thickness * 0.5
+	var lift: Vector3 = side.cross(forward).normalized() * thickness * 0.5
+	var corners: Array[Vector3] = [side + lift, -side + lift, -side - lift, side - lift]
+	for i: int in 4:
+		var c0: Vector3 = corners[i]
+		var c1: Vector3 = corners[(i + 1) % 4]
+		quad(a + c0, b + c0, b + c1, a + c1, color, c0 + c1)
+
+
 ## A prism or frustum standing on `xform`'s origin: `sides` faces, bottom
 ## radius, top radius (0 makes a cone), height. Top cap included.
 func column(xform: Transform3D, sides: int, bottom_radius: float, top_radius: float,
