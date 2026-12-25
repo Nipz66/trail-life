@@ -1,0 +1,75 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/village_building.gd" id="1_building"]
+[ext_resource type="Script" path="res://scripts/world/interactable.gd" id="2_interactable"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.4196, 0.2745, 0.1882, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_top"]
+albedo_color = Color(0.9137, 0.851, 0.6588, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_jar"]
+albedo_color = Color(0.9490, 0.9373, 0.9020, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_counter"]
+material = SubResource("Mat_wood")
+size = Vector3(3, 1, 0.8)
+
+[sub_resource type="BoxMesh" id="Mesh_top"]
+material = SubResource("Mat_top")
+size = Vector3(3.1, 0.06, 0.9)
+
+[sub_resource type="CylinderMesh" id="Mesh_jar"]
+material = SubResource("Mat_jar")
+top_radius = 0.1
+bottom_radius = 0.1
+height = 0.28
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxShape3D" id="Shape_counter"]
+size = Vector3(3, 1, 0.8)
+
+[node name="Kade" type="Node3D"]
+
+[node name="Building" type="StaticBody3D" parent="."]
+script = ExtResource("1_building")
+width = 5.0
+depth = 4.0
+wall_height = 2.6
+wall = 5
+roof = 2
+veranda_depth = 1.6
+shop_front_width = 3.2
+
+[node name="ShopCounter" type="StaticBody3D" parent="." groups=["interactables", "shop_counters"]]
+position = Vector3(0, 0.58, 2.4)
+collision_layer = 5
+script = ExtResource("2_interactable")
+prompt_text = "Open the shop"
+
+[node name="Mesh" type="MeshInstance3D" parent="ShopCounter"]
+mesh = SubResource("Mesh_counter")
+
+[node name="Top" type="MeshInstance3D" parent="ShopCounter"]
+position = Vector3(0, 0.53, 0)
+mesh = SubResource("Mesh_top")
+
+[node name="Jar1" type="MeshInstance3D" parent="ShopCounter"]
+position = Vector3(-1.0, 0.7, -0.1)
+mesh = SubResource("Mesh_jar")
+
+[node name="Jar2" type="MeshInstance3D" parent="ShopCounter"]
+position = Vector3(-0.7, 0.7, -0.1)
+mesh = SubResource("Mesh_jar")
+
+[node name="Jar3" type="MeshInstance3D" parent="ShopCounter"]
+position = Vector3(-0.4, 0.7, -0.1)
+mesh = SubResource("Mesh_jar")
+
+[node name="Collision" type="CollisionShape3D" parent="ShopCounter"]
+shape = SubResource("Shape_counter")

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/world/cafe_counter.gd" id="2_counter"]
 [ext_resource type="Resource" path="res://resources/jobs/cafe_assistant.tres" id="3_job"]
 [ext_resource type="Script" path="res://scripts/world/interactable.gd" id="4_interactable"]
+[ext_resource type="Script" path="res://scripts/world/game_map.gd" id="5_map"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_steep"]
 albedo_color = Color(0.8, 0.35, 0.3, 1)
@@ -228,7 +229,10 @@ size = Vector3(3, 1.1, 1)
 material = SubResource("Mat_shop_roof")
 size = Vector3(3.4, 0.15, 1.6)
 
-[node name="GreyboxMap" type="Node3D"]
+[node name="GreyboxMap" type="Node3D" groups=["game_map"]]
+script = ExtResource("5_map")
+half_extent = 52.0
+fall_limit = -20.0
 
 [node name="Ground" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1.000000, -0.000000, 0, 0.000000, 1.000000, 0.000000, -0.500000, 0.000000)

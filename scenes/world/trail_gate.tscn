@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/trail_gate.gd" id="1_gate"]
+[ext_resource type="Script" path="res://scripts/world/interactable.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/world/sign_board.gd" id="3_sign"]
+
+[sub_resource type="BoxShape3D" id="Shape_leaves"]
+size = Vector3(2.5, 2.2, 0.3)
+
+[node name="TrailGate" type="StaticBody3D"]
+script = ExtResource("1_gate")
+
+[node name="GateLeaves" type="StaticBody3D" parent="." groups=["interactables"]]
+position = Vector3(0, 1.0, 0)
+collision_layer = 5
+script = ExtResource("2_interactable")
+prompt_text = "The trail is not open yet."
+
+[node name="Collision" type="CollisionShape3D" parent="GateLeaves"]
+position = Vector3(0, 0.1, 0)
+shape = SubResource("Shape_leaves")
+
+[node name="Sign" type="Node3D" parent="."]
+position = Vector3(0, 2.25, 0.1)
+script = ExtResource("3_sign")
+sinhala_text = "කඳු පාර"
+english_text = "TRAIL"
+board_size = Vector2(2.6, 1.1)
+board_colour = 9

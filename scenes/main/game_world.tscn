@@ -3,17 +3,17 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="1_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
 [ext_resource type="Script" path="res://scripts/world/game_world.gd" id="3_world"]
-[ext_resource type="PackedScene" path="res://scenes/world/greybox_map.tscn" id="4_map"]
+[ext_resource type="PackedScene" path="res://scenes/world/village.tscn" id="4_map"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="5_player"]
 [ext_resource type="PackedScene" path="res://scenes/ui/job_screen.tscn" id="6_job"]
 [ext_resource type="PackedScene" path="res://scenes/ui/shop_screen.tscn" id="7_shop"]
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_screen.tscn" id="8_inv"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-sky_top_color = Color(0.32, 0.55, 0.86, 1)
-sky_horizon_color = Color(0.72, 0.82, 0.9, 1)
-ground_bottom_color = Color(0.2, 0.26, 0.2, 1)
-ground_horizon_color = Color(0.72, 0.82, 0.9, 1)
+sky_top_color = Color(0.4353, 0.6118, 0.7843, 1)
+sky_horizon_color = Color(0.7882, 0.8392, 0.8745, 1)
+ground_bottom_color = Color(0.35, 0.42, 0.38, 1)
+ground_horizon_color = Color(0.7882, 0.8392, 0.8745, 1)
 
 [sub_resource type="Sky" id="Sky_main"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
@@ -21,8 +21,14 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2
 sky = SubResource("Sky_main")
-ambient_light_source = 3
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.68, 0.72, 1)
+ambient_light_energy = 0.7
 tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.8667, 0.8941, 0.9098, 1)
+fog_density = 0.0028
+fog_sky_affect = 0.0
 
 [node name="GameWorld" type="Node3D"]
 script = ExtResource("3_world")
@@ -31,10 +37,14 @@ script = ExtResource("3_world")
 environment = SubResource("Environment_main")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.642788, 0.766044, 0, -0.766044, 0.642788, 0, 10, 0)
+rotation = Vector3(-0.733, -0.611, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 0.9
 shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_max_distance = 50.0
 
-[node name="GreyboxMap" parent="." instance=ExtResource("4_map")]
+[node name="Village" parent="." instance=ExtResource("4_map")]
 
 [node name="Player" parent="." instance=ExtResource("5_player")]
 

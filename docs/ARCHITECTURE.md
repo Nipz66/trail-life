@@ -12,6 +12,7 @@ Godot 4.7.2, typed GDScript, Compatibility renderer, 1280x720 canvas_items.
 | `resources/`  | `.tres` data: `items/`, `jobs/`, `trails/`, `missions/` |
 | `assets/`     | Third-party models, textures, audio (licenses in `docs/ASSET_LIST.md`) |
 | `tests/`      | Plain GDScript tests and the runner scene              |
+| `tools/`      | Developer tools, never used by the game (`capture_views.tscn`) |
 
 A folder is created only in the step that first puts a file in it.
 
@@ -94,7 +95,8 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   section, so the backup is tried. New Game and saves without a `player`
   section call `reset()`, and the player uses the `spawn_point` group node.
 - A saved pose outside the map, or a fall below it, returns the player to the
-  spawn point (`PlayerMovement.needs_respawn`).
+  spawn point (`PlayerMovement.needs_respawn`). The map's size and fall limit
+  come from its `GameMap` root (step 7).
 - `player.tscn` holds the body (`player_movement.gd`), the `Interaction` node
   (`player_interaction.gd`) and a top-level `CameraRig` (`camera_rig.gd`,
   SpringArm3D that excludes the player's body).
@@ -182,6 +184,67 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   and closes the inventory. The shop counter is an `Interactable` in the group
   `shop_counters`.
 
+## Village (step 7)
+
+- `game_world.tscn` instances `scenes/world/village.tscn`. The greybox map is
+  kept as a test world: `scenes/main/greybox_test.tscn` (same wiring), run it
+  from the editor. It is not reachable from the menus.
+- Every map root is a `GameMap` (`scripts/world/game_map.gd`, group
+  `game_map`) with `half_extent` and `fall_limit`; the spawn point is a child
+  `Marker3D` in the group `spawn_point`. The player reads both on spawn, so the
+  step 8 trail map brings its own. Village: half extent 61, fall limit -10.
+- Saved position check: if a saved pose is in bounds, the player is placed
+  there and, on its first physics tick (large collision shapes cannot be
+  queried earlier), `PlayerMovement.is_start_clear()` tests it: a capsule
+  0.34 m wide and 1.4 m tall, lifted 0.25 m off the feet (so standing on a
+  floor or slope never counts), must touch no layer-1 geometry, and a ray must
+  find ground below. Otherwise the player goes to the spawn point.
+- Layout (x east, z south, metres). Playable square 120 x 120, invisible walls
+  at +-60 (2 m thick, -20 to +60 high). Flat plateau y = 0 for |x| <= 33,
+  -30 <= z <= 45.
+
+  ```
+  z=-60  ---------------- invisible wall ------------------
+  z=-57.5            [closed trail gate] y 4.6, walls to the edge
+         tea terraces  |  trail ramp (red earth, 2.5 m)  |  tea terraces
+  z=-24  ====== railway (ballast bed 0.3 m, level crossing x=0) ======
+  z=-6   House3 (-14)          road 5 m              House4 (14)
+  z=14   Cafe (-8.5) 9x6 + veranda   Kade (7) 5x4 + awning
+  z=15   House5 (-23)          cross lane z=23       House6 (22)
+  z=32   House1 (-13)    SPAWN (0, 0.05, 32), faces north    House2 (13.5)
+  z=45..60  gentle grass rise; road leaves south (blocked by the wall)
+  ```
+  Terraces east and west of |x| = 33 and north of z = -30: 1.5 m banks rising
+  0.75 m (27 degrees) and 3 m flat treads, aligned to the 1.5 m mesh grid.
+  Railway cutting blends over 10 m. Every slope inside is under 40 degrees
+  (tested). Ledges the player walks onto are at most 8 cm (veranda floors);
+  anything else is a wall or at least 1.9 m tall (gate walls 2.4 m).
+- Built in code (generated nodes have no owner, so they are never saved into
+  scenes; the scripts are `@tool`, so the editor shows the village):
+  `TerrainShape` (pure height functions), `VillageTerrain` (1.5 m cells inside
+  the square, 6 m outside to 150 m, stitched without cracks; one concave
+  collision shape from the same triangles; road and paths as strips 2-3 cm
+  above it, no collision), `VillageBuilding` (walls, plinth, hip or shed roof,
+  veranda, shop front; core collision is one solid box, so buildings are not
+  enterable), `VillagePlants`, `Railway`, `TrailGate`, `SignBoard`,
+  `DistantScenery`. `MeshKit` builds flat-shaded, vertex-coloured meshes; one
+  mesh per building.
+- Colours: `VillagePalette` has 12 swatches; everything uses them or their
+  shades. Vertex colours are stored linear (the Compatibility renderer does
+  not convert them). Counters and the sky copy the hex values.
+- Counters: the cafe and shop counters stand on the veranda in front of each
+  building's shop opening (same scripts and groups as before). The gate is an
+  `Interactable` with the prompt "The trail is not open yet." and does
+  nothing else.
+- Signs use Label3D with the system font fallback for Sinhala.
+- Rendering budget (busiest view): 150,000 triangles and 250 draw calls for
+  the whole village including terrain (tested from the scene). One shadow
+  light (the Sun: 2 splits, 50 m, 2048 atlas, low filter). Tea bushes are
+  MultiMeshes in 30 m tiles (visible to 110 m) with no shadows and no
+  collision; trees inside the map have trunk collision.
+- `tools/capture_views.tscn` (run in a window) measures FPS at fixed views
+  and during a sprint, and saves screenshots to `user://step7_screenshots/`.
+
 ## Save flow (step 3)
 
 Files: `user://save.json` (main), `user://save.backup.json`, and
@@ -222,5 +285,8 @@ Results are `{ok, message}` dictionaries so UI shows the text as it is.
   method gets a fresh instance. Script runtime errors also fail the test.
 - Asserts: `assert_true`, `assert_false`, `assert_eq` (type-strict, so
   `1000` is not `1000.0`).
+- Test methods may `await` (the runner awaits each one), for example a
+  physics frame after adding a scene. The runner starts one frame after its
+  own `_ready()`, so tests can add scenes to the root.
 - Tests reset manager state themselves and must never touch the real
   save file: SaveManager has a `save_path`, tests use a path under `user://tests/`, and the runner fails if the real save files changed during the run.

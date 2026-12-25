@@ -1,6 +1,7 @@
 extends Node
 ## Finds every res://tests/test_*.gd, runs its test_* methods and quits
-## with exit code 0 when all pass, 1 otherwise.
+## with exit code 0 when all pass, 1 otherwise. Test methods may await
+## (for example a physics frame); each one finishes before the next starts.
 ## Run: <godot> --headless --path . res://tests/test_runner.tscn
 
 const TEST_DIR: String = "res://tests"
@@ -37,9 +38,12 @@ class ScriptErrorCounter extends Logger:
 
 
 func _ready() -> void:
+	# Wait until the scene tree has finished starting, so tests can add
+	# scenes (like the village) to the root.
+	await get_tree().process_frame
 	var error_counter := ScriptErrorCounter.new()
 	OS.add_logger(error_counter)
-	var exit_code: int = _run_all(error_counter)
+	var exit_code: int = await _run_all(error_counter)
 	OS.remove_logger(error_counter)
 	get_tree().quit(exit_code)
 
@@ -71,7 +75,8 @@ func _run_all(error_counter: ScriptErrorCounter) -> int:
 			var test: RefCounted = script.new()
 			test.set("current_test", test_name)
 			var errors_before: int = error_counter.get_count()
-			test.call(test_name)
+			# Awaited, so a test may wait for frames (e.g. a physics frame).
+			await test.call(test_name)
 			test.call("teardown")
 			var failures: PackedStringArray = test.get("failures")
 			if error_counter.get_count() > errors_before:

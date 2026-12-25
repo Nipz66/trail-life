@@ -4,10 +4,24 @@ extends CharacterBody3D
 ## the camera's yaw. Everything uses delta, so it behaves the same at any
 ## frame rate. The body is placed on spawn from PlayerState (Continue) or the
 ## spawn point (New Game, old saves, bad positions) and returns to the spawn
-## point if it falls out of the map.
+## point if it falls out of the map. The map's size and fall limit come from
+## the GameMap node (group "game_map"), so each map brings its own.
 
 ## Anything higher than this is treated as outside the map.
 const MAX_HEIGHT: float = 200.0
+## Used only when the scene has no GameMap.
+const DEFAULT_HALF_EXTENT: float = 52.0
+const DEFAULT_FALL_LIMIT: float = -20.0
+## Physics layer 1: solid world geometry.
+const WORLD_LAYER_MASK: int = 1
+## The start check uses a capsule a little thinner than the body (radius 0.4)
+## and raised off its feet, so standing on a floor or a slope never counts as
+## being inside geometry.
+const START_CHECK_RADIUS: float = 0.34
+const START_CHECK_HEIGHT: float = 1.4
+const START_CHECK_LIFT: float = 0.25
+## A start position needs ground below it within this distance.
+const GROUND_SEARCH_DEPTH: float = 60.0
 
 @export_group("Speed")
 @export var walk_speed: float = 4.0
@@ -22,10 +36,12 @@ const MAX_HEIGHT: float = 200.0
 @export var jump_velocity: float = 7.5
 @export var gravity: float = 22.0
 @export var max_fall_speed: float = 40.0
-@export_group("Map limits")
-@export var fall_limit: float = -20.0
-## Half the width of the playable square. Beyond this the player respawns.
-@export var map_half_extent: float = 52.0
+
+## Read from the map on spawn (see GameMap).
+var map_half_extent: float = DEFAULT_HALF_EXTENT
+var fall_limit: float = DEFAULT_FALL_LIMIT
+
+var _start_check_pending: bool = false
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var interaction: PlayerInteraction = $Interaction
@@ -41,16 +57,65 @@ static func needs_respawn(position: Vector3, fall_limit_y: float,
 			or absf(position.x) > half_extent or absf(position.z) > half_extent
 
 
+## True when a body standing with its feet at `feet` would be free: a slightly
+## smaller, raised capsule touches no world geometry, and there is ground
+## below (so a position inside a building or under the terrain is refused).
+static func is_start_clear(space: PhysicsDirectSpaceState3D, feet: Vector3,
+		exclude: Array[RID] = []) -> bool:
+	if not feet.is_finite():
+		return false
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = START_CHECK_RADIUS
+	capsule.height = START_CHECK_HEIGHT
+	var shape_query := PhysicsShapeQueryParameters3D.new()
+	shape_query.shape = capsule
+	shape_query.transform = Transform3D(Basis.IDENTITY,
+			feet + Vector3.UP * (START_CHECK_LIFT + START_CHECK_HEIGHT * 0.5))
+	shape_query.collision_mask = WORLD_LAYER_MASK
+	shape_query.exclude = exclude
+	if not space.intersect_shape(shape_query, 1).is_empty():
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * START_CHECK_LIFT,
+			feet + Vector3.DOWN * GROUND_SEARCH_DEPTH, WORLD_LAYER_MASK, exclude)
+	ray.hit_back_faces = false
+	return not space.intersect_ray(ray).is_empty()
+
+
 func _ready() -> void:
 	floor_snap_length = 0.4
+	_read_map_limits()
 	if PlayerState.has_pose and not needs_respawn(
 			PlayerState.pose_position, fall_limit, map_half_extent):
 		_place(PlayerState.pose_position, PlayerState.pose_yaw)
+		# Large collision shapes (the terrain) cannot be queried until the
+		# physics server has synced once, so the check waits for the first
+		# physics tick (it runs before the body moves).
+		_start_check_pending = true
 	else:
 		_go_to_spawn_point()
 
 
+## True while a saved position still has to be checked against the map.
+func is_start_check_pending() -> bool:
+	return _start_check_pending
+
+
+func _read_map_limits() -> void:
+	var map: GameMap = get_tree().get_first_node_in_group("game_map") as GameMap
+	if map == null:
+		push_warning("PlayerMovement: no GameMap in group 'game_map'; using default limits.")
+		map_half_extent = DEFAULT_HALF_EXTENT
+		fall_limit = DEFAULT_FALL_LIMIT
+		return
+	map_half_extent = map.half_extent
+	fall_limit = map.fall_limit
+
+
 func _physics_process(delta: float) -> void:
+	if _start_check_pending:
+		_start_check_pending = false
+		if not is_start_clear(get_world_3d().direct_space_state, global_position, [get_rid()]):
+			_go_to_spawn_point()
 	if needs_respawn(global_position, fall_limit, map_half_extent):
 		_go_to_spawn_point()
 

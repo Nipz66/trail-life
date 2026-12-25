@@ -1,0 +1,122 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/game_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://scripts/world/village_terrain.gd" id="2_terrain"]
+[ext_resource type="Script" path="res://scripts/world/railway.gd" id="3_railway"]
+[ext_resource type="Script" path="res://scripts/world/village_plants.gd" id="4_plants"]
+[ext_resource type="Script" path="res://scripts/world/distant_scenery.gd" id="5_distant"]
+[ext_resource type="PackedScene" path="res://scenes/world/buildings/cafe.tscn" id="6_cafe"]
+[ext_resource type="PackedScene" path="res://scenes/world/buildings/kade.tscn" id="7_kade"]
+[ext_resource type="PackedScene" path="res://scenes/world/buildings/house.tscn" id="8_house"]
+[ext_resource type="PackedScene" path="res://scenes/world/trail_gate.tscn" id="9_gate"]
+[ext_resource type="Script" path="res://scripts/world/sign_board.gd" id="10_sign"]
+
+[sub_resource type="BoxShape3D" id="Shape_wall_ns"]
+size = Vector3(124, 80, 2)
+
+[sub_resource type="BoxShape3D" id="Shape_wall_ew"]
+size = Vector3(2, 80, 124)
+
+[node name="Village" type="Node3D" groups=["game_map"]]
+script = ExtResource("1_map")
+half_extent = 61.0
+fall_limit = -10.0
+
+[node name="Terrain" type="StaticBody3D" parent="."]
+script = ExtResource("2_terrain")
+
+[node name="Railway" type="StaticBody3D" parent="."]
+script = ExtResource("3_railway")
+
+[node name="Plants" type="Node3D" parent="."]
+script = ExtResource("4_plants")
+
+[node name="DistantScenery" type="Node3D" parent="."]
+script = ExtResource("5_distant")
+
+[node name="Boundary" type="StaticBody3D" parent="."]
+
+[node name="North" type="CollisionShape3D" parent="Boundary"]
+position = Vector3(0, 20, -61)
+shape = SubResource("Shape_wall_ns")
+
+[node name="South" type="CollisionShape3D" parent="Boundary"]
+position = Vector3(0, 20, 61)
+shape = SubResource("Shape_wall_ns")
+
+[node name="West" type="CollisionShape3D" parent="Boundary"]
+position = Vector3(-61, 20, 0)
+shape = SubResource("Shape_wall_ew")
+
+[node name="East" type="CollisionShape3D" parent="Boundary"]
+position = Vector3(61, 20, 0)
+shape = SubResource("Shape_wall_ew")
+
+[node name="SpawnPoint" type="Marker3D" parent="." groups=["spawn_point"]]
+position = Vector3(0, 0.05, 32)
+
+[node name="Cafe" parent="." instance=ExtResource("6_cafe")]
+position = Vector3(-8.5, 0, 14)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Kade" parent="." instance=ExtResource("7_kade")]
+position = Vector3(7, 0, 14.5)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="House1" parent="." instance=ExtResource("8_house")]
+position = Vector3(-13, 0, 33)
+rotation = Vector3(0, 1.5707964, 0)
+wall = 6
+roof = 1
+water_tank = true
+
+[node name="House2" parent="." instance=ExtResource("8_house")]
+position = Vector3(13.5, 0, 31)
+rotation = Vector3(0, -1.5707964, 0)
+wall = 4
+roof = 0
+
+[node name="House3" parent="." instance=ExtResource("8_house")]
+position = Vector3(-14, 0, -6)
+rotation = Vector3(0, 1.5707964, 0)
+wall = 5
+roof = 0
+
+[node name="House4" parent="." instance=ExtResource("8_house")]
+position = Vector3(14, 0, -4)
+rotation = Vector3(0, -1.5707964, 0)
+wall = 6
+roof = 0
+water_tank = true
+
+[node name="House5" parent="." instance=ExtResource("8_house")]
+position = Vector3(-23, 0, 15)
+width = 7.0
+depth = 5.0
+wall = 4
+roof = 1
+
+[node name="House6" parent="." instance=ExtResource("8_house")]
+position = Vector3(22, 0, 15)
+wall = 5
+roof = 1
+water_tank = true
+
+[node name="CafeSign" type="Node3D" parent="."]
+position = Vector3(-4.2, 0, 20.5)
+script = ExtResource("10_sign")
+sinhala_text = "තේ කඩේ"
+english_text = "CAFE"
+board_colour = 8
+post_height = 2.0
+
+[node name="KadeSign" type="Node3D" parent="."]
+position = Vector3(4.4, 0, 19)
+script = ExtResource("10_sign")
+sinhala_text = "ගමේ කඩේ"
+english_text = "SHOP"
+board_colour = 3
+post_height = 2.0
+
+[node name="TrailGate" parent="." instance=ExtResource("9_gate")]
+position = Vector3(0, 4.583, -57.5)
