@@ -17,6 +17,7 @@ func _ready() -> void:
 
 
 func _on_new_game_pressed() -> void:
+	EconomyManager.reset()
 	var error: Error = get_tree().change_scene_to_file(GAME_WORLD_SCENE)
 	if error != OK:
 		push_error("Could not load the game world (%s)." % error_string(error))

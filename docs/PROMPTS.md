@@ -1,6 +1,6 @@
 # TRAIL LIFE v0.1 build steps
 
-One step = one new Claude thread = one Git commit.
+One step = one thread = one branch = one PR.
 Do not start a step until the previous one passes its "Test by hand" list.
 
 ---

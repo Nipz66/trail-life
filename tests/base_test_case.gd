@@ -8,6 +8,12 @@ var current_test: String = ""
 var failures: PackedStringArray = []
 
 
+## Called by the runner after each test, even if asserts failed. Free
+## anything the test created here.
+func teardown() -> void:
+	pass
+
+
 func assert_true(condition: bool, message: String = "") -> void:
 	if not condition:
 		_fail("expected true. %s" % message)

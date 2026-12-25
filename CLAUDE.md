@@ -51,4 +51,5 @@ inspired by Ella, Sri Lanka. Single-player, offline, Windows.
    and known issues. Never say something works if you did not run it.
 6. I measure FPS on my laptop. Put it on my test list whenever the 3D
    scene changes.
-7. Don't commit. I commit after testing.
+7. One step = one thread = one branch = one PR. I create the branch,
+   commit, push and merge. Never commit, push or switch branches.
