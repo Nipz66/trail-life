@@ -1,5 +1,5 @@
 class_name JobScreen
-extends CanvasLayer
+extends ModalScreen
 ## The job screen: the customer's order, the timer, the products, the tray,
 ## the answer feedback, the "quit?" question and the result. Display only.
 ## It shows what JobManager reports and forwards clicks and key presses; the
@@ -7,11 +7,9 @@ extends CanvasLayer
 ##
 ## Keys: 1 to 9 toggle products, Enter serves. They are read in _input and
 ## marked handled, so a key press acts once even if a button has focus, and
-## the buttons take no keyboard focus. Key repeat is ignored. Esc while the
-## "quit?" question is open closes the question only.
-
-## Emitted when the screen is closed (Done, or a quit that was confirmed).
-signal closed
+## the buttons take no keyboard focus. Key repeat is ignored. The freeze, mouse
+## and Esc rules are shared with the other screens (ModalScreen). It closes
+## (closed) on Done or a confirmed quit.
 
 const ICON_BIG: Vector2 = Vector2(72, 72)
 const ICON_SMALL: Vector2 = Vector2(48, 48)
@@ -52,7 +50,7 @@ var _product_ids: PackedStringArray = []
 
 
 func _ready() -> void:
-	hide()
+	super()
 	_confirm_overlay.hide()
 	_quit_button.pressed.connect(_open_confirm)
 	_serve_button.pressed.connect(_on_serve_pressed)
@@ -76,15 +74,15 @@ func _process(_delta: float) -> void:
 	_timer_bar.modulate = COLOR_LOW_TIME if left <= LOW_TIME_SECONDS else COLOR_NORMAL
 
 
-func _input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if _confirm_overlay.visible:
-		# Esc closes only the question. The pause menu never sees this press.
-		if event.is_action_pressed("pause"):
-			_close_confirm()
-			get_viewport().set_input_as_handled()
-		return
+func _has_open_question() -> bool:
+	return _confirm_overlay.visible
+
+
+func _dismiss_question() -> void:
+	_close_confirm()
+
+
+func _on_screen_input(event: InputEvent) -> void:
 	if not _shift_view.visible or not event is InputEventKey:
 		return
 	var key: InputEventKey = event
@@ -118,7 +116,7 @@ func _on_product_pressed(product_id: String) -> void:
 
 
 func _open_confirm() -> void:
-	if not JobManager.is_shift_active():
+	if not JobManager.can_quit_shift():
 		return
 	# The timer stops while the question is open.
 	JobManager.set_timer_held(true)
@@ -142,8 +140,7 @@ func _on_done_pressed() -> void:
 
 func _close_screen() -> void:
 	_confirm_overlay.hide()
-	hide()
-	closed.emit()
+	close_screen()
 
 
 # ---- Reacting to JobManager ------------------------------------------------
@@ -155,7 +152,7 @@ func _on_shift_started(_shift_id: int) -> void:
 	_result_view.hide()
 	_quit_button.show()
 	_confirm_overlay.hide()
-	show()
+	open_screen()
 
 
 func _on_order_started(index: int, total: int, wanted: PackedStringArray,
@@ -168,6 +165,7 @@ func _on_order_started(index: int, total: int, wanted: PackedStringArray,
 	_timer_bar.max_value = time_limit
 	_timer_bar.value = time_limit
 	_set_buttons_enabled(true)
+	_quit_button.disabled = false
 	for button: Button in _product_buttons.values():
 		button.set_pressed_no_signal(false)
 
@@ -182,6 +180,8 @@ func _on_tray_changed(picked: PackedStringArray) -> void:
 
 func _on_order_resolved(outcome: int, _wanted: PackedStringArray) -> void:
 	_set_buttons_enabled(false)
+	# The last answer ends the shift, so quitting now would lose its pay.
+	_quit_button.disabled = not JobManager.can_quit_shift()
 	match outcome:
 		JobRules.Outcome.CORRECT:
 			_feedback_label.text = "Correct!"

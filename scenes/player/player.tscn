@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/player/player_movement.gd" id="1_move"]
 [ext_resource type="Script" path="res://scripts/player/player_interaction.gd" id="2_interact"]
 [ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/player/flashlight.gd" id="4_flash"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -71,3 +72,11 @@ margin = 0.05
 current = true
 fov = 70.0
 near = 0.05
+
+[node name="Flashlight" type="SpotLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.4)
+visible = false
+light_energy = 4.0
+spot_range = 30.0
+spot_angle = 30.0
+script = ExtResource("4_flash")

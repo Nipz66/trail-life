@@ -155,6 +155,14 @@ func is_shift_active() -> bool:
 	return _state != State.IDLE
 
 
+## False when no shift runs, or while the last order's answer is shown: the
+## shift is already finished then, so quitting would throw away its pay.
+func can_quit_shift() -> bool:
+	if _state == State.IDLE:
+		return false
+	return not (_state == State.FEEDBACK and _order_index + 1 >= _orders.size())
+
+
 func get_state() -> State:
 	return _state
 

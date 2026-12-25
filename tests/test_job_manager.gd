@@ -439,3 +439,17 @@ func test_autoload_exists_and_starts_clean() -> void:
 	autoload.reset()
 	assert_false(autoload.is_shift_active())
 	assert_eq(autoload.get_completed_shifts().size(), 0)
+
+
+func test_cannot_quit_during_feedback_of_the_last_order() -> void:
+	var manager: Node = _make()
+	assert_false(manager.can_quit_shift())
+	assert_true(manager.start_shift(_job()) > 0)
+	assert_true(manager.can_quit_shift())
+	var orders: int = _job().order_item_counts.size()
+	for index: int in orders - 1:
+		_answer(manager, true)
+		assert_true(manager.can_quit_shift(), "feedback of order %d" % index)
+		manager.tick(_job().feedback_seconds + 0.01)
+	_answer(manager, true)
+	assert_false(manager.can_quit_shift())

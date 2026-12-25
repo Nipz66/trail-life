@@ -59,7 +59,7 @@ state change succeeds. Expected examples:
 
 ```gdscript
 signal money_changed(new_balance: int)          # EconomyManager
-signal item_added(item_id: StringName, quantity: int)  # InventoryManager
+signal item_added(item_id: String, quantity: int)       # InventoryManager
 signal stat_changed(stat: StringName, value: float)    # SurvivalManager
 signal job_completed(job_id: StringName, reward: int)  # JobManager
 signal objective_completed(objective_id: StringName)   # QuestManager
@@ -75,7 +75,8 @@ job or item does not need new logic.
 
 | Resource      | Key fields                                              |
 | ------------- | ------------------------------------------------------- |
-| `ItemData`    | id, name, price, weight, category, equippable, effect values |
+| `ItemData`    | id, name, price, weight (whole grams), category, stackable, equip slot, capacity bonus, effect values |
+| `InventorySettings` | base capacity (3,000 g), stack limit (20) |
 | `ProductData` | id, name, icon shape, colour, accent colour             |
 | `JobData`     | id, name, full reward, minimum reward percent, products, items per order (its length is the order count), base and per-item seconds, feedback seconds |
 | `TrailData`   | id, name, difficulty, checkpoint/discovery ids          |
@@ -141,6 +142,45 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   the quit question is open, Esc closes only the question. Losing window focus
   opens the pause menu as usual. Pause menu Save during a shift saves the
   game without the shift and says so.
+
+## Shop and inventory (step 6)
+
+- `ItemCatalog` (static) lists the 8 items (explicit paths, so it works in an
+  export) and the `InventorySettings`. The shop sells everything in it.
+  `InventoryManager` keeps `carried` (id -> quantity) and `equipped`
+  (slot -> id). Slots: back, feet, hand. Equipped items use no capacity.
+- Capacity = base + the bonus of equipped items. Weights are whole grams (the
+  bottle is 1,000 g full or empty). The Tent (3,500 g) is over the base, so it
+  needs the Small Backpack; no special rule, just weight.
+- Only food, water and first aid stack. A second copy of anything else is
+  refused (an equipped copy counts).
+- Every action works on copies, checks the room rule, and only then commits,
+  so a refusal changes nothing. `buy_item` checks item, stacking, room and
+  money first, then spends and adds together. An item with an equip slot is
+  equipped at once if the slot is empty, and the room check uses that result.
+- Room rule: fine if everything fits after the change. A save that was over
+  capacity may still make changes that do not make it worse.
+- Unequipping counts the item's own weight again (the backpack too). Dropping
+  the backpack counts only the rest. Both refuse if the rest would not fit.
+- Refusal messages: tent with an owned but unequipped backpack says "Equip
+  your Small Backpack first."
+- Use: food, water and first aid are refused with a message until step 8.
+- Bottle: saved as `bottle_full`. Flashlight: F calls `toggle_flashlight()`,
+  which refuses unless it is equipped; unequipping or dropping turns it off.
+  The on/off state is not saved.
+- Save section `inventory`: `{"items": {id: qty}, "equipped": {"back", "feet",
+  "hand": id or ""}, "bottle_full": bool}`. A save without it loads empty.
+  Unknown ids are skipped with a warning. A save over capacity (or over the
+  stack limit) loads with a warning, so changing weights later cannot break
+  saves. Wrong types, bad quantities, an item in two places, or an item in the
+  wrong slot reject the section.
+- Screens: `ModalScreen` is the base of `JobScreen`, `ShopScreen` and
+  `InventoryScreen`. `game_world.gd` freezes the world (Player disabled, HUD
+  prompt hidden, mouse free, `capture_mouse_on_resume` off) in one pair of
+  functions for all of them, and lets only one screen be open. Esc opens the
+  pause menu; while a question (quit, drop) is open Esc closes only it. I opens
+  and closes the inventory. The shop counter is an `Interactable` in the group
+  `shop_counters`.
 
 ## Save flow (step 3)
 

@@ -218,7 +218,7 @@ Build:
 - Campsite: rent a tent or use an owned one, following CLAUDE.md
 - Sleep until morning: restore energy, use some hunger and hydration, autosave
 - QuestManager with one mission, "First Adventure":
-  complete a cafe shift, buy a water bottle, reach the campsite,
+  complete a cafe shift with reward > 0, buy a water bottle, reach the campsite,
   sleep, return to the village
 - Current objective in the HUD, and an ending screen
 - The player can keep playing after the ending

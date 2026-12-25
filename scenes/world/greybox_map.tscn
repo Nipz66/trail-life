@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/world/test_crate.gd" id="1_crate"]
 [ext_resource type="Script" path="res://scripts/world/cafe_counter.gd" id="2_counter"]
 [ext_resource type="Resource" path="res://resources/jobs/cafe_assistant.tres" id="3_job"]
+[ext_resource type="Script" path="res://scripts/world/interactable.gd" id="4_interactable"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_steep"]
 albedo_color = Color(0.8, 0.35, 0.3, 1)
@@ -211,6 +212,20 @@ size = Vector3(3, 1.1, 1)
 
 [sub_resource type="BoxMesh" id="Mesh_awning"]
 material = SubResource("Mat_awning")
+size = Vector3(3.4, 0.15, 1.6)
+
+[sub_resource type="StandardMaterial3D" id="Mat_shop"]
+albedo_color = Color(0.3, 0.45, 0.7, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_shop_roof"]
+albedo_color = Color(0.85, 0.7, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_shop"]
+material = SubResource("Mat_shop")
+size = Vector3(3, 1.1, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_shop_roof"]
+material = SubResource("Mat_shop_roof")
 size = Vector3(3.4, 0.15, 1.6)
 
 [node name="GreyboxMap" type="Node3D"]
@@ -503,3 +518,19 @@ shape = SubResource("Shape_counter")
 [node name="Awning" type="MeshInstance3D" parent="CafeCounter"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
 mesh = SubResource("Mesh_awning")
+
+[node name="ShopCounter" type="StaticBody3D" parent="." groups=["interactables", "shop_counters"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.55, 10)
+collision_layer = 5
+script = ExtResource("4_interactable")
+prompt_text = "Open the shop"
+
+[node name="Mesh" type="MeshInstance3D" parent="ShopCounter"]
+mesh = SubResource("Mesh_shop")
+
+[node name="Collision" type="CollisionShape3D" parent="ShopCounter"]
+shape = SubResource("Shape_counter")
+
+[node name="Roof" type="MeshInstance3D" parent="ShopCounter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
+mesh = SubResource("Mesh_shop_roof")
