@@ -36,6 +36,7 @@ never as an empty stub. Planned for v0.1:
 | ---------------- | ---- | ------------------------------------------------ |
 | EconomyManager   | 2    | Integer balance, transaction history             |
 | SaveManager      | 3    | Versioned JSON, backup, validation, registry     |
+| PlayerState      | 4    | Saved position and facing; read by the player on spawn |
 | JobManager       | 5    | Job runs, unique shift ids, rewards              |
 | InventoryManager | 6    | Items, quantities, weight, capacity, equipment   |
 | SurvivalManager  | 8    | Health, energy, hunger, hydration (0 to 100)     |
@@ -80,6 +81,32 @@ job or item does not need new logic.
 | `CampingData` | rental price (500), duration, energy after sleep (70 rented / 100 owned) |
 
 Saves store ids (`"water_bottle"`), never Resource paths or objects.
+
+## Player and camera (step 4)
+
+- `PlayerState` exists so Continue can restore the pose before the world
+  scene (and the player node) exists. The player writes its pose into it every
+  physics tick and reads it in `_ready()`. Saved shape:
+  `{"has_pose": false}` or `{"has_pose": true, "x", "y", "z", "yaw"}`.
+  Non-numbers, NaN, infinity and absurd values (over 1,000,000) reject the
+  section, so the backup is tried. New Game and saves without a `player`
+  section call `reset()`, and the player uses the `spawn_point` group node.
+- A saved pose outside the map, or a fall below it, returns the player to the
+  spawn point (`PlayerMovement.needs_respawn`).
+- `player.tscn` holds the body (`player_movement.gd`), the `Interaction` node
+  (`player_interaction.gd`) and a top-level `CameraRig` (`camera_rig.gd`,
+  SpringArm3D that excludes the player's body).
+- Physics layers: 1 world, 2 player, 3 interactable. A solid interactable
+  uses layers 1 and 3.
+- Physics interpolation is on. The camera follows the body's interpolated
+  transform in `_process`, so walking and sprinting do not jitter.
+- Movement is relative to the camera yaw. The interaction box (ShapeCast3D)
+  also follows the camera yaw, picks the nearest `Interactable`, and ignores
+  any whose line of sight is blocked by layer-1 geometry. The prompt reaches
+  the HUD through `prompt_changed`, wired in `game_world.gd`.
+- Mouse: captured when the world loads and on Resume; visible in menus, in the
+  pause menu, and after leaving the world. Losing window focus opens the pause
+  menu (only in the world, only if not already paused).
 
 ## Save flow (step 3)
 

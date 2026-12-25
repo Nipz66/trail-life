@@ -24,9 +24,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Losing window focus opens the menu so the game never runs unseen. The pause
+## menu only exists in the game world, so this never fires in the main menu.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_inside_tree() \
+			and not get_tree().paused:
+		_set_paused(true)
+
+
 func _set_paused(paused: bool) -> void:
 	get_tree().paused = paused
 	visible = paused
+	# Menus need the mouse; play captures it.
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
 	if paused:
 		_status_label.text = ""
 		_resume_button.grab_focus()

@@ -18,6 +18,7 @@ const UNREADABLE_TEXT: String = "Your saved game could not be read."
 
 
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_unreadable_label.text = UNREADABLE_TEXT
 	_refresh_continue()
 	_new_game_button.pressed.connect(_on_new_game_pressed)
