@@ -2,9 +2,10 @@ class_name MeshKit
 extends RefCounted
 ## Collects flat-shaded, vertex-coloured triangles and turns them into one
 ## ArrayMesh surface, so a whole building or the whole terrain is one draw
-## call. Colours are given as palette (sRGB) colours and stored linear, which is
-## what the materials expect in every renderer (the Compatibility renderer does
-## not convert vertex colours itself). Every face takes an outward direction
+## call. Colours are given as palette (sRGB) colours and stored unchanged: the
+## Compatibility renderer converts vertex colours from sRGB itself (checked with
+## tools/colour_check), so converting here too would darken everything. Every
+## face takes an outward direction
 ## and is flipped when needed, so
 ## callers never have to think about winding order. The same triangles can be
 ## handed to a ConcavePolygonShape3D, so collision matches what is drawn.
@@ -39,10 +40,9 @@ func tri(a: Vector3, b: Vector3, c: Vector3, color: Color, outward: Vector3) -> 
 	vertices.append(a)
 	vertices.append(b)
 	vertices.append(c)
-	var linear: Color = color.srgb_to_linear()
 	for _i: int in 3:
 		normals.append(normal)
-		colors.append(linear)
+		colors.append(color)
 
 
 ## A flat four-sided face; a, b, c, d go around its edge in either direction.

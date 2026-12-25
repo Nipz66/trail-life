@@ -176,7 +176,7 @@ func _coloured_tri(kit: MeshKit, a: Vector3, b: Vector3, c: Vector3,
 	kit.vertices.append_array(PackedVector3Array([a, b, c]))
 	kit.normals.append_array(PackedVector3Array([normal, normal, normal]))
 	kit.colors.append_array(PackedColorArray(
-			[ca.srgb_to_linear(), cb.srgb_to_linear(), cc.srgb_to_linear()]))
+			[ca, cb, cc]))
 
 
 ## A quad whose bottom edge is mist coloured and top edge is the ridge colour
@@ -214,7 +214,7 @@ func _coloured_quad(kit: MeshKit, a: Vector3, b: Vector3, c: Vector3, d: Vector3
 		kit.vertices.append_array(PackedVector3Array([p0, p1, p2]))
 		kit.normals.append_array(PackedVector3Array([normal, normal, normal]))
 		kit.colors.append_array(PackedColorArray(
-				[c0.srgb_to_linear(), c1.srgb_to_linear(), c2.srgb_to_linear()]))
+				[c0, c1, c2]))
 
 
 ## Flat rings of mist low between the mountain rings: clear at both edges,

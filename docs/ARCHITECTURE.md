@@ -262,8 +262,9 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   profile; step 9 adds more profiles. Fog is depth fog (clear to 45 m); height
   fog was tried and fogged the plateau, the lowest ground.
 - Colours: `VillagePalette` has 12 swatches (RED_EARTH is laterite #9A5B3C); everything uses them or their
-  shades. Vertex colours are stored linear (the Compatibility renderer does
-  not convert them). Counters and the sky copy the hex values.
+  shades. Vertex colours are stored as the sRGB swatch values: the
+  Compatibility renderer converts them itself (a double conversion made laterite
+  strong red and tarmac near black; `tools/colour_check` proves the pixels match). Counters and the sky copy the hex values.
 - Counters: the cafe and shop counters stand on the veranda in front of each
   building's shop opening (same scripts and groups as before). The gate is an
   `Interactable` with the prompt "The trail is not open yet." and does

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_profile")
 sun_colour = Color(1, 0.8627, 0.6902, 1)
-sun_energy = 1.15
+sun_energy = 0.8
 sun_elevation_degrees = 36.0
 sun_heading_degrees = 70.0
 sky_top_colour = Color(0.3098, 0.5608, 0.8235, 1)
@@ -13,7 +13,7 @@ sky_horizon_colour = Color(0.749, 0.8392, 0.9098, 1)
 ground_horizon_colour = Color(0.749, 0.8392, 0.9098, 1)
 ground_bottom_colour = Color(0.3647, 0.4431, 0.5137, 1)
 ambient_colour = Color(0.6824, 0.749, 0.8157, 1)
-ambient_energy = 0.8
+ambient_energy = 0.35
 fog_colour = Color(0.8118, 0.8667, 0.9137, 1)
 fog_use_depth = true
 fog_density = 0.7

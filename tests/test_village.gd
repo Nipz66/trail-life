@@ -74,6 +74,17 @@ func _ground(x: float, z: float) -> Vector3:
 
 # --- Map and spawn ---------------------------------------------------------
 
+## The Compatibility renderer converts vertex colours from sRGB itself, so
+## MeshKit must store the palette colour unchanged (see tools/colour_check).
+func test_mesh_kit_stores_colours_unchanged() -> void:
+	var kit := MeshKit.new()
+	var colour: Color = VillagePalette.colour(VillagePalette.Swatch.RED_EARTH)
+	kit.block(Vector3.ZERO, Vector3.ONE, colour)
+	assert_true(not kit.colors.is_empty())
+	for stored: Color in kit.colors:
+		assert_true(stored.is_equal_approx(colour), "vertex colour equals the palette colour")
+
+
 func test_village_is_a_game_map_with_walls() -> void:
 	var village: GameMap = await _add_village()
 	assert_true(village.is_in_group("game_map"))

@@ -2,8 +2,8 @@ class_name VillagePalette
 extends RefCounted
 ## The one colour palette of the village (step 7). Every village mesh is
 ## coloured from these swatches through vertex colours, so the whole village
-## shares a few materials. MeshKit stores vertex colours already converted to
-## linear, so the materials do not convert them again. Shades (lighter or
+## shares a few materials. MeshKit stores the swatch colours unchanged; the
+## renderer converts vertex colours from sRGB itself. Shades (lighter or
 ## darker versions of a swatch) are allowed; new hues are not. Scenes that cannot call code (the counters, the
 ## sky) copy the hex values below; keep them in step.
 
