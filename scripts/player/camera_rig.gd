@@ -82,10 +82,15 @@ func get_yaw() -> float:
 	return _yaw
 
 
-## Puts the camera behind a facing at once (spawn, respawn, load).
+## Puts the camera behind a facing at once (spawn, respawn, load, map
+## change): position, look and arm length jump straight to their targets, so
+## nothing glides in from the old place.
 func snap_to(yaw: float) -> void:
 	_yaw = wrapf(yaw, -PI, PI)
 	_target_yaw = _yaw
+	_pitch = _target_pitch
 	if target != null:
 		global_position = target.global_position + Vector3.UP * pivot_height
 	rotation = Vector3(_pitch, _yaw, 0.0)
+	if _arm != null:
+		_arm.spring_length = _target_distance

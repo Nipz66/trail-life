@@ -4,7 +4,8 @@ extends Node3D
 ## A painted sign: a board with a white frame, a Sinhala line above an
 ## English line, optionally on two posts that stand behind the board (so the
 ## front reads cleanly). Text is readable from both sides and scales with the
-## board height.
+## board height. The back shows the same text unless it has its own (the
+## trail's distance signs: "Campsite" on the front, "Village" on the back).
 ## The board faces local +Z. Sinhala uses the system font fallback for now
 ## (Windows ships Nirmala UI); a bundled font may replace it later.
 
@@ -20,6 +21,15 @@ const POST_SIZE: float = 0.14
 @export var english_text: String = "":
 	set(value):
 		english_text = value
+		_queue_build()
+## Back text. Both empty: the back repeats the front.
+@export var back_sinhala_text: String = "":
+	set(value):
+		back_sinhala_text = value
+		_queue_build()
+@export var back_english_text: String = "":
+	set(value):
+		back_english_text = value
 		_queue_build()
 @export var board_size: Vector2 = Vector2(2.4, 0.95):
 	set(value):
@@ -85,9 +95,15 @@ func build() -> void:
 	mesh.mesh = kit.commit(VillagePalette.solid_material())
 	_add(mesh)
 
+	var own_back: bool = not back_sinhala_text.is_empty() or not back_english_text.is_empty()
 	for facing: float in [1.0, -1.0]:
-		_add_label(sinhala_text, 72, board_y + board_size.y * 0.2, facing)
-		_add_label(english_text, 56, board_y - board_size.y * 0.24, facing)
+		var back: bool = facing < 0.0 and own_back
+		var sinhala: String = back_sinhala_text if back else sinhala_text
+		# English alone (the checkpoint banners) sits in the middle.
+		var english_y: float = board_y if sinhala.is_empty() \
+				else board_y - board_size.y * 0.24
+		_add_label(sinhala, 72, board_y + board_size.y * 0.2, facing)
+		_add_label(back_english_text if back else english_text, 56, english_y, facing)
 
 
 func _add_label(text: String, font_size: int, y: float, facing: float) -> void:

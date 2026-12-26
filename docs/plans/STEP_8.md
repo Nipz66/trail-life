@@ -6,9 +6,28 @@ responsibility per Autoload, signals between managers, Resources for data,
 `to_dict()`/`from_dict()` on stateful managers, no game logic in UI, never
 commit, wait for the owner's OK before each part.
 
-Two parts, with a stop after each:
+Parts, with a stop after each:
 - 8A: survival, tested in the village (status at the end of this file).
-- 8B: the trail.
+- 8B: the trail, built in two parts:
+  - 8B1, a playable trail with simple shapes: map switching with a fade,
+    the map id in the save, teleport, the gate and its no-water warning; the
+    trail terrain and path, map edges, signs, checkpoints, the water point,
+    the rest area, the discovery, the campsite pad and the return signs; a
+    collapse wakes the player at the last checkpoint with a message that
+    says so; every path, stuck, save and map test.
+  - 8B2, scenery, only after the owner has tested 8B1: forest, tea, the
+    stream and waterfall, the viewpoint with the peak, the railway and the
+    stone arch bridge, props, screenshots and FPS.
+
+Owner's rules for 8B (added with the split):
+- Sinhala sign text sits above the English. Campsite "කඳවුරු බිම", Village
+  "ගම", Water "වතුර", Return to village "ගමට ආපසු".
+- The walk speed is read from `player.tscn`; the walk stays at 8 to 12 min.
+- The path winds with changing views, never a long straight line. At every
+  bend the way forward is clear.
+- Report the time to enter the trail and to return, in seconds.
+- Both directions work: the player can walk back to the start and return to
+  the village there.
 
 ## Decisions (final)
 
@@ -243,4 +262,31 @@ See the final report of each part.
     items); still far under the 200 budget, but count them in the 8B budget.
   - `tools/capture_views` freezes the body, so the model stands in the jump
     pose in its screenshots.
-- 8B: not started.
+- 8B1: built (2026-12-27 session), waiting for the owner's test. Differences
+  from the plan above:
+  - Path 1,397 m on 34 control points in four east-west sweeps (start at the
+    south edge, campsite in the north-east). The height profile climbs and
+    dips inside each sweep so neighbouring legs stay close in height; it has
+    628 m of 11-15% climbs in the data, which the drawn ground rounds to
+    570 m at 10% or more (that is what the test measures). Ground heights
+    0 to 56 m; the ridge at checkpoint 3 is 49 m.
+  - Building the trail takes 1.3 to 1.5 s cold (ground shape about 1 s), so
+    there is no bake. A test fails if it passes 2 s.
+  - Every sharp bend (35 degrees or more over 20 m) gets a red-and-white pole
+    on its outside (or has a sign or feature right there); tested.
+  - `TrailManager.start_hike()` runs when the player enters at the gate: the
+    last checkpoint is forgotten (reached ones stay), so a collapse before the
+    first checkpoint of a new hike wakes the player in the village. The
+    checkpoint message shows whenever a checkpoint becomes the last one; the
+    campsite message ("You reached the campsite.") once per hike.
+  - The checkpoint banner has no Sinhala line (no text was given for it);
+    English-only boards centre their text.
+  - The rest-area bench has no collision (it is lower than a wall); its posts
+    are solid.
+  - The water point is the village tap model for now (8B2 adds the stream).
+  - The stuck scan along the trail covers 26 m either side of the path on a
+    1 m grid (72k cells); the rest of the map is open ground, covered by the
+    slope test.
+  - `tools/trail_capture.tscn` takes the 8B1 screenshots; the six trail views
+    in `capture_views` stay for 8B2.
+- 8B2: not started.

@@ -5,8 +5,9 @@ extends StaticBody3D
 ## a wooden double gate, and stone walls that run to the map edge so the gate
 ## cannot be walked around. Walls stand 2.4 m above the gate's base and reach
 ## below the ground, so the 1.5 m jump never clears them. The gate leaves
-## themselves are a separate Interactable child (prompt only, for now). The
-## gate faces local +Z; its origin sits on the trail.
+## themselves are a separate MapExit child: E starts the trail (with a warning
+## first if the player carries no water). The gate faces local +Z; its origin
+## sits on the trail.
 
 const PILLAR_X: float = 1.6
 const WALL_END_X: float = 8.0

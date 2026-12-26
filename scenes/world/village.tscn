@@ -61,6 +61,11 @@ shape = SubResource("Shape_wall_ew")
 [node name="SpawnPoint" type="Marker3D" parent="." groups=["spawn_point"]]
 position = Vector3(0, 0.05, 32)
 
+[node name="Entries" type="Node3D" parent="."]
+
+[node name="trail_gate" type="Marker3D" parent="Entries"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 4.13, -54.5)
+
 [node name="Cafe" parent="." instance=ExtResource("6_cafe")]
 position = Vector3(-8.5, 0, 14)
 rotation = Vector3(0, 1.5707964, 0)

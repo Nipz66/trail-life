@@ -42,7 +42,7 @@ func _pose(x: Variant, y: Variant, z: Variant, yaw: Variant) -> Dictionary:
 func test_new_state_has_no_pose() -> void:
 	var state: Node = _make_state()
 	assert_false(state.has_pose)
-	assert_eq(state.to_dict(), {"has_pose": false})
+	assert_eq(state.to_dict(), {"map": "village", "has_pose": false})
 
 
 func test_update_pose_then_round_trip() -> void:

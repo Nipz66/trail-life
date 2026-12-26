@@ -23,6 +23,7 @@ SurvivalManager="*res://scripts/systems/survival_manager.gd"
 JobManager="*res://scripts/systems/job_manager.gd"
 InventoryManager="*res://scripts/systems/inventory_manager.gd"
 PlayerState="*res://scripts/systems/player_state.gd"
+TrailManager="*res://scripts/systems/trail_manager.gd"
 
 [display]
 

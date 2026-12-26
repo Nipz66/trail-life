@@ -88,14 +88,15 @@ func build() -> void:
 	var road: Array[Vector2] = TerrainShape.road_line()
 	# Run the road a little past the crossing so it meets the planks.
 	road.append(Vector2(0.0, TerrainShape.ROAD_NORTH_Z - 1.5))
-	_add_ribbon(paths, road, TerrainShape.ROAD_HALF * 2.0, VillagePalette.Swatch.ROAD,
-			ROAD_LIFT, noise, 0.0, 0.035, 0.0)
-	_add_ribbon(paths, TerrainShape.trail_line(), TRAIL_WIDTH, VillagePalette.Swatch.RED_EARTH,
-			LANE_LIFT, noise, LANE_WOBBLE * 0.6, LANE_COLOUR_SPREAD, 50.0)
+	add_ribbon(paths, road, TerrainShape.ROAD_HALF * 2.0, VillagePalette.Swatch.ROAD,
+			noise, 0.0, 0.035, 0.0, _strip_point.bind(ROAD_LIFT))
+	add_ribbon(paths, TerrainShape.trail_line(), TRAIL_WIDTH, VillagePalette.Swatch.RED_EARTH,
+			noise, LANE_WOBBLE * 0.6, LANE_COLOUR_SPREAD, 50.0, _strip_point.bind(LANE_LIFT))
 	for index: int in LANES.size():
-		_add_ribbon(paths, smooth_line(lane_points(LANES[index]), LANE_STEP),
-				float(LANES[index]["width"]), VillagePalette.Swatch.RED_EARTH, LANE_LIFT,
-				noise, LANE_WOBBLE, LANE_COLOUR_SPREAD, 100.0 * float(index + 2))
+		add_ribbon(paths, smooth_line(lane_points(LANES[index]), LANE_STEP),
+				float(LANES[index]["width"]), VillagePalette.Swatch.RED_EARTH,
+				noise, LANE_WOBBLE, LANE_COLOUR_SPREAD, 100.0 * float(index + 2),
+				_strip_point.bind(LANE_LIFT))
 	var paths_mesh := MeshInstance3D.new()
 	paths_mesh.name = "PathsMesh"
 	paths_mesh.mesh = paths.commit(VillagePalette.solid_material())
@@ -246,9 +247,11 @@ static func smooth_line(points: Array[Vector2], step: float) -> Array[Vector2]:
 ## middle so each half can take its own shade. `wobble` makes each edge
 ## wander in and out (a fraction of the half width); `spread` varies the
 ## colour from patch to patch. `offset` picks a different stretch of noise.
-func _add_ribbon(kit: MeshKit, line: Array[Vector2], width: float,
-		swatch: VillagePalette.Swatch, lift: float, noise: FastNoiseLite,
-		wobble: float, spread: float, offset: float) -> void:
+## `point_at` turns a map point (x, z) into the ribbon vertex above the
+## ground. Static, so the trail map draws its path the same way.
+static func add_ribbon(kit: MeshKit, line: Array[Vector2], width: float,
+		swatch: VillagePalette.Swatch, noise: FastNoiseLite,
+		wobble: float, spread: float, offset: float, point_at: Callable) -> void:
 	var half_width: float = width * 0.5
 	var count: int = line.size()
 	var lefts: Array[Vector3] = []
@@ -262,9 +265,9 @@ func _add_ribbon(kit: MeshKit, line: Array[Vector2], width: float,
 		var side: Vector2 = Vector2(-tangent.y, tangent.x)
 		var left: float = half_width * (1.0 + wobble * noise.get_noise_1d(offset + along * 1.7))
 		var right: float = half_width * (1.0 + wobble * noise.get_noise_1d(offset + 500.0 + along * 1.7))
-		lefts.append(_strip_point(line[i] + side * left, lift))
-		rights.append(_strip_point(line[i] - side * right, lift))
-		centres.append(_strip_point(line[i], lift))
+		lefts.append(point_at.call(line[i] + side * left))
+		rights.append(point_at.call(line[i] - side * right))
+		centres.append(point_at.call(line[i]))
 	along = 0.0
 	for i: int in range(1, count):
 		along += line[i].distance_to(line[i - 1])
@@ -277,6 +280,7 @@ func _add_ribbon(kit: MeshKit, line: Array[Vector2], width: float,
 		kit.quad(centres[i - 1], centres[i], rights[i], rights[i - 1], right_colour, Vector3.UP)
 
 
+## A ribbon vertex: the drawn ground at p, lifted (more outside the map).
 func _strip_point(p: Vector2, lift: float) -> Vector3:
 	var extra: float = 0.0 if TerrainShape.is_inside_play(p.x, p.y) else OUTSIDE_LIFT
 	return Vector3(p.x, TerrainShape.mesh_height(p.x, p.y) + lift + extra, p.y)

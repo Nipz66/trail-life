@@ -182,6 +182,18 @@ func _report_activity(delta: float, wants_to_move: bool, sprint_wanted: bool) ->
 	SurvivalManager.advance(delta, _activity)
 
 
+## Moves the player to a new pose at once (a map change, waking at a
+## checkpoint): clears the velocity, resets physics interpolation (the body and
+## the model) and the camera, re-reads the map's limits and survival zone (the
+## map may have changed) and records the pose.
+func teleport_to(new_position: Vector3, yaw: float) -> void:
+	_read_map_limits()
+	_start_check_pending = false
+	_grade = 0.0
+	_place(new_position, yaw)
+	PlayerState.update_pose(global_position, rotation.y)
+
+
 ## Puts the player at the map's spawn point (a collapse, a fall out of the map).
 func go_to_spawn_point() -> void:
 	var spawn: Node3D = get_tree().get_first_node_in_group("spawn_point") as Node3D

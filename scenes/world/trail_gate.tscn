@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/world/trail_gate.gd" id="1_gate"]
-[ext_resource type="Script" path="res://scripts/world/interactable.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/world/map_exit.gd" id="2_exit"]
 [ext_resource type="Script" path="res://scripts/world/sign_board.gd" id="3_sign"]
 
 [sub_resource type="BoxShape3D" id="Shape_leaves"]
@@ -10,11 +10,14 @@ size = Vector3(2.5, 2.2, 0.3)
 [node name="TrailGate" type="StaticBody3D"]
 script = ExtResource("1_gate")
 
-[node name="GateLeaves" type="StaticBody3D" parent="." groups=["interactables"]]
+[node name="GateLeaves" type="StaticBody3D" parent="." groups=["interactables", "map_exits"]]
 position = Vector3(0, 1.0, 0)
 collision_layer = 5
-script = ExtResource("2_interactable")
-prompt_text = "The trail is not open yet."
+script = ExtResource("2_exit")
+prompt_text = "Start the Easy trail (about 9 min)"
+target_map = &"trail"
+target_entry = &"start"
+warn_without_water = true
 
 [node name="Collision" type="CollisionShape3D" parent="GateLeaves"]
 position = Vector3(0, 0.1, 0)

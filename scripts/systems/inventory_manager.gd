@@ -101,6 +101,12 @@ func has_bottle() -> bool:
 	return false
 
 
+## True with a full bottle or a Water item to drink (the trail gate warns
+## without either).
+func has_drinking_water() -> bool:
+	return (has_bottle() and _bottle_full) or get_quantity("water") > 0
+
+
 func is_flashlight_on() -> bool:
 	return _flashlight_on
 

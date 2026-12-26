@@ -41,6 +41,7 @@ never as an empty stub. Planned for v0.1:
 | JobManager       | 5    | Shift state, tray, timer, unique shift ids, completed shifts |
 | InventoryManager | 6    | Items, quantities, weight, capacity, equipment   |
 | SurvivalManager  | 8A   | Health, energy, hunger, hydration (0 to 100)     |
+| TrailManager     | 8B   | Reached checkpoints, found discoveries, last checkpoint, campsite reached |
 | TimeManager      | 9    | Game clock, day/night, sleeping                  |
 | QuestManager     | 9    | "First Adventure" objectives                     |
 
@@ -80,7 +81,7 @@ job or item does not need new logic.
 | `InventorySettings` | base capacity (3,000 g), stack limit (20) |
 | `ProductData` | id, name, icon shape, colour, accent colour             |
 | `JobData`     | id, name, full reward, minimum reward percent, products, items per order (its length is the order count), base and per-item seconds, feedback seconds |
-| `TrailData`   | id, name, difficulty, checkpoint/discovery ids          |
+| `TrailData`   | id, name, difficulty, centre line control points, height profile, path width, sign interval, spots (`TrailSpot`: id, name, kind, distance along the path, side offset) |
 | `CampingData` | rental price (500), duration, energy after sleep (70 rented / 100 owned) |
 
 Saves store ids (`"water_bottle"`), never Resource paths or objects.
@@ -221,6 +222,83 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   `ScreenFade` (CanvasLayer 9, below the pause menu).
 - `tools/hud_preview.tscn` saves HUD screenshots to `user://step8_screenshots/`.
 
+## Maps and the trail (step 8B1)
+
+- `game_world.tscn` has a `MapHost` (before the Player). `GameWorld._enter_tree()`
+  puts the map named by `PlayerState.map_id` into it (`MapCatalog`: `village`,
+  `trail`, explicit paths), so the map exists before the Player reads its
+  limits. `change_map(id, entry)`: Player off, prompt hidden, fade out 0.25 s,
+  old map removed then freed (groups never hold two maps), new map added and
+  wired (counters, taps, exits), `PlayerMovement.teleport_to()` the entry, one
+  physics frame (collision ready), fade in 0.25 s, Player on. A world without
+  a `MapHost` (the greybox test scene) keeps its one map.
+- Entries: Marker3D children of a node named `Entries`, by name
+  (`GameMap.get_spawn(entry)`; `default` and unknown names give the spawn
+  point). Village: `trail_gate` (0, 4.13, -54.5), facing south. Trail: `start`
+  (also the spawn point), `campsite`, `cp1`, `cp2`, `cp3`.
+- `teleport_to(position, yaw)`: re-reads the map's limits and survival zone,
+  clears velocity and the grade, resets physics interpolation (body and model)
+  and the camera (`snap_to` also resets pitch and the arm length), and writes
+  the pose to PlayerState at once.
+- `MapExit` (Interactable, group `map_exits`): asks the world to travel. The
+  village gate (`target trail/start`, prompt "Start the Easy trail (about 9
+  min)") warns once without a full bottle or a Water item
+  (`InventoryManager.has_drinking_water()`); a second E within 6 s goes. The
+  trail's two "Return to village" signs lead to `village/trail_gate`. Starting
+  at the gate calls `TrailManager.start_hike()` (forgets the last checkpoint).
+- Saves: `player` gains `"map"` (missing: village; unknown: village spawn, no
+  pose, warning; not a string: rejected). Section `trail`:
+  `{"checkpoints": [ids], "discoveries": [ids], "last_checkpoint": id or "",
+  "finished": bool}`, validated (unique non-empty strings, last checkpoint
+  among the reached ones). Still `SAVE_VERSION = 1`.
+- Collapse: on the trail with a last checkpoint, wake at that entry ("...woke
+  up at the last checkpoint..."); otherwise at the village spawn from any map
+  ("...woke up in the village...").
+- `TrailManager` (Autoload, key `trail`) is called by the trail's areas
+  (`TrailCheckpoint`, `TrailDiscovery`, `TrailCampsiteArea`; mask = player
+  layer) and calls nobody. Signals: `checkpoint_reached(id, first_time)` (when a
+  checkpoint becomes the last one), `discovery_found(id, name)` (first time),
+  `campsite_reached(first_time)` (once per hike). The world shows "Checkpoint
+  reached. You can save from the pause menu.", "Discovered: <name>." and "You
+  reached the campsite.". No autosave at checkpoints.
+- Trail data (`resources/trails/easy_trail.tres`): 34 control points, path
+  1,397 m (walk 537 s = 9.0 min at the scene's 2.6 m/s), height profile 0 to
+  56 m with 570 m of it climbing at 10% or more (measured on the drawn ground
+  over 5 m), checkpoints at 220, 640 and 1,050 m, water point 480 m, rest area
+  830 m, the Old Stone Marker 20 m left of 1,210 m, campsite at the end.
+- `TrailPath` (pure): the Catmull-Rom centre line resampled every 1 m, profile
+  heights, position/tangent/yaw at a distance, bucketed nearest-sample lookups.
+- `TrailShape` (pure, built once per trail and cached, about 1 s): heights on
+  the 2.5 m grid of the 400 x 400 m square. A kernel average of the path's
+  profile heights, narrow at the path (a level bench at the profile height)
+  and wider with distance (smooth hillsides between legs), easing to the
+  trail's average far away; computed per vertex near the path and on a 10 m
+  grid (smoothed) further out, blended without a seam; noise relief from 5 to
+  45 m off the path; level pads at the start, water point, rest area,
+  discovery and campsite. Steepest slope inside the square 38 degrees; within
+  6 m of the path at most 25 degrees. Outer hills to 440 m in 20 m cells.
+- `TrailTerrain` (@tool): one ground mesh and its concave collision (inner and
+  outer, stitched like the village), the path strip (wobbly laterite, no
+  collision) and the campsite pad. `TrailFeatures` (not @tool): the start
+  pillars and return sign, distance signs every 200 m ("Campsite N m" front,
+  "Village N m" back, Sinhala above), checkpoint banners and areas, the water
+  point (`WaterSource`) and its sign, the rest shelter (posts solid, bench and
+  roof not), the discovery stone behind three boulders, the campsite sign,
+  area and return sign, and a red-and-white pole on the outside of every bend
+  of 35 degrees or more (30 m apart, clear of signs). Props are one mesh;
+  solids are one StaticBody3D, every one at least 1.9 m tall.
+- `SignBoard` has optional back texts; English without Sinhala is centred.
+- Map: `half_extent` 200, walls at +-200 (inner face, 240 m tall), fall limit
+  -30, `survival_zone` TRAIL. About 62k triangles and 63 draw calls (plus about
+  125 for the HUD).
+- Build time: cold build of the trail map 1.3 to 1.5 s in the tests, so no
+  bake (the plan's limit is 2 s, tested). Entering takes about 1.3 s cold and
+  0.6 s warm in a window; returning to the village about 0.7 s.
+- `tools/trail_capture.tscn` (in a window) enters through the gate, walks
+  through each checkpoint and onto the campsite, saves screenshots to
+  `user://step8b1_screenshots/` with FPS, and times entering and returning.
+  `tools/board_check.tscn` also renders the trail's Sinhala signs.
+
 ## Player character (step 7B)
 
 - `player.tscn`: `Model` (`PlayerModel`, `scripts/player/player_model.gd`) holds
@@ -252,7 +330,8 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
 
 ## Village (step 7)
 
-- `game_world.tscn` instances `scenes/world/village.tscn`. The greybox map is
+- `game_world.tscn` loads `scenes/world/village.tscn` into its `MapHost` (step
+  8B1, see Maps and the trail). The greybox map is
   kept as a test world: `scenes/main/greybox_test.tscn` (same wiring), run it
   from the editor. It is not reachable from the menus.
 - Every map root is a `GameMap` (`scripts/world/game_map.gd`, group
@@ -335,9 +414,8 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   Compatibility renderer converts them itself (a double conversion made laterite
   strong red and tarmac near black; `tools/colour_check` proves the pixels match). Counters and the sky copy the hex values.
 - Counters: the cafe and shop counters stand on the veranda in front of each
-  building's shop opening (same scripts and groups as before). The gate is an
-  `Interactable` with the prompt "The trail is not open yet." and does
-  nothing else.
+  building's shop opening (same scripts and groups as before). The gate
+  leaves are a `MapExit` to the trail (step 8B1, see Maps and the trail).
 - Signs use Label3D with the system font fallback for Sinhala. Boards are
   2.4 x 0.95 m by default with the posts behind them; text scales with the
   board height.
