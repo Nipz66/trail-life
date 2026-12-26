@@ -2,11 +2,13 @@
 
 [ext_resource type="Script" path="res://scripts/data/trail_data.gd" id="1_trail"]
 [ext_resource type="Script" path="res://scripts/data/trail_spot.gd" id="2_spot"]
+[ext_resource type="Script" path="res://scripts/data/trail_zone.gd" id="3_zone"]
 
 [sub_resource type="Resource" id="Spot_cp1"]
 script = ExtResource("2_spot")
 id = &"cp1"
 display_name = "Checkpoint 1"
+sinhala_name = "නැවතුම 1"
 kind = 0
 distance = 220.0
 
@@ -16,12 +18,13 @@ id = &"water_point"
 display_name = "Water point"
 kind = 2
 distance = 480.0
-side_offset = 3.0
+side_offset = -3.6
 
 [sub_resource type="Resource" id="Spot_cp2"]
 script = ExtResource("2_spot")
 id = &"cp2"
 display_name = "Checkpoint 2"
+sinhala_name = "නැවතුම 2"
 kind = 0
 distance = 640.0
 
@@ -37,6 +40,7 @@ side_offset = 6.5
 script = ExtResource("2_spot")
 id = &"cp3"
 display_name = "Checkpoint 3"
+sinhala_name = "නැවතුම 3"
 kind = 0
 distance = 1050.0
 
@@ -46,6 +50,7 @@ id = &"viewpoint"
 display_name = "Viewpoint"
 kind = 4
 distance = 1050.0
+side_offset = -8.0
 
 [sub_resource type="Resource" id="Spot_marker"]
 script = ExtResource("2_spot")
@@ -62,6 +67,36 @@ display_name = "Campsite"
 kind = 5
 distance = 1400.0
 
+[sub_resource type="Resource" id="Zone_forest"]
+script = ExtResource("3_zone")
+kind = 0
+from_distance = 0.0
+barrier_distance = 6.0
+
+[sub_resource type="Resource" id="Zone_stream"]
+script = ExtResource("3_zone")
+kind = 1
+from_distance = 400.0
+barrier_distance = 6.0
+
+[sub_resource type="Resource" id="Zone_tea"]
+script = ExtResource("3_zone")
+kind = 2
+from_distance = 540.0
+barrier_distance = 16.0
+
+[sub_resource type="Resource" id="Zone_ridge"]
+script = ExtResource("3_zone")
+kind = 3
+from_distance = 880.0
+barrier_distance = 6.0
+
+[sub_resource type="Resource" id="Zone_camp"]
+script = ExtResource("3_zone")
+kind = 4
+from_distance = 1110.0
+barrier_distance = 6.0
+
 [resource]
 script = ExtResource("1_trail")
 id = &"easy_trail"
@@ -72,3 +107,9 @@ elevation_profile = PackedVector2Array(0, 0, 35, 0, 145, 13.2, 200, 10, 235, 10,
 path_width = 2.5
 sign_interval = 200.0
 spots = Array[ExtResource("2_spot")]([SubResource("Spot_cp1"), SubResource("Spot_water"), SubResource("Spot_cp2"), SubResource("Spot_rest"), SubResource("Spot_cp3"), SubResource("Spot_view"), SubResource("Spot_marker"), SubResource("Spot_camp")])
+zones = Array[ExtResource("3_zone")]([SubResource("Zone_forest"), SubResource("Zone_stream"), SubResource("Zone_tea"), SubResource("Zone_ridge"), SubResource("Zone_camp")])
+stream_points = PackedVector2Array(22, 8, 21, 22, 18, 35, 16, 46, 15.6, 52.5, 16, 56, 16.6, 62, 17.2, 70, 19, 82, 22, 100, 24, 125, 28, 150, 31, 175, 33, 206)
+waterfall_at = 45.0
+vista_bridge = Vector2(-287, -323)
+vista_peak = Vector2(-678, -1295)
+vista_peak_height = 240.0

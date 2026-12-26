@@ -28,7 +28,7 @@ var _coarse_buckets: Dictionary = {}
 
 func _init(trail: TrailData) -> void:
 	_trail = trail
-	_resample(_smooth_line(trail.control_points, 0.25))
+	_resample(smooth_line(trail.control_points, 0.25))
 	for i: int in points.size():
 		heights.append(trail.elevation_at(distance_of(i)))
 	for i: int in points.size():
@@ -173,7 +173,7 @@ func _bucket_of(p: Vector2) -> Vector2i:
 
 
 ## Catmull-Rom curve through the control points, about `step` metres apart.
-static func _smooth_line(control: PackedVector2Array, step: float) -> PackedVector2Array:
+static func smooth_line(control: PackedVector2Array, step: float) -> PackedVector2Array:
 	var result: PackedVector2Array = PackedVector2Array()
 	if control.size() < 2:
 		return control

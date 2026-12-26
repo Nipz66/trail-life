@@ -192,7 +192,7 @@ func _build_inner_trees(rng: RandomNumberGenerator) -> void:
 				_add_trunk(eucalyptus.back(), 0.18, 9.0)
 			x += EUCALYPTUS_SPACING
 		z += EUCALYPTUS_SPACING
-	_add(_named(_multimesh(_eucalyptus_mesh(), eucalyptus, true), "Eucalyptus"))
+	_add(_named(_multimesh(eucalyptus_mesh(), eucalyptus, true), "Eucalyptus"))
 
 	var jackfruits: Array = []
 	for p: Vector2 in JACKFRUITS:
@@ -243,9 +243,9 @@ func _build_forest(rng: RandomNumberGenerator) -> void:
 					eucalyptus.append(t)
 			x += FOREST_SPACING
 		z += FOREST_SPACING
-	_add(_named(_multimesh(_pine_mesh(), pines, false), "ForestPines"))
-	_add(_named(_multimesh(_forest_round_mesh(), rounds, false), "ForestRoundTrees"))
-	_add(_named(_multimesh(_eucalyptus_mesh(), eucalyptus, false), "ForestEucalyptus"))
+	_add(_named(_multimesh(pine_mesh(), pines, false), "ForestPines"))
+	_add(_named(_multimesh(forest_round_mesh(), rounds, false), "ForestRoundTrees"))
+	_add(_named(_multimesh(eucalyptus_mesh(), eucalyptus, false), "ForestEucalyptus"))
 
 
 func _tree_transform(rng: RandomNumberGenerator, p: Vector2) -> Transform3D:
@@ -354,7 +354,7 @@ func _tea_mesh() -> Mesh:
 
 
 ## Tall, slim eucalyptus: a pale trunk and a narrow, airy grey-green crown.
-func _eucalyptus_mesh() -> Mesh:
+static func eucalyptus_mesh() -> Mesh:
 	var kit := MeshKit.new()
 	var bark: Color = VillagePalette.shade(VillagePalette.Swatch.TRIM_WHITE, -0.42)
 	kit.column(Transform3D.IDENTITY, 6, 0.17, 0.07, 12.5, bark)
@@ -385,7 +385,7 @@ func _jackfruit_mesh() -> Mesh:
 
 
 ## A cheaper round tree for the hills outside the map (no fruit, two balls).
-func _forest_round_mesh() -> Mesh:
+static func forest_round_mesh() -> Mesh:
 	var kit := MeshKit.new()
 	kit.column(Transform3D.IDENTITY, 5, 0.32, 0.24, 3.0, VillagePalette.colour(VillagePalette.Swatch.WOOD))
 	var leaf: Color = VillagePalette.shade(VillagePalette.Swatch.TEA, 0.06)
@@ -472,7 +472,7 @@ func _banana_mesh() -> Mesh:
 
 
 ## A cone pine, for the far hills only.
-func _pine_mesh() -> Mesh:
+static func pine_mesh() -> Mesh:
 	var kit := MeshKit.new()
 	kit.column(Transform3D.IDENTITY, 5, 0.25, 0.18, 2.5, VillagePalette.colour(VillagePalette.Swatch.WOOD))
 	var needles: Color = VillagePalette.shade(VillagePalette.Swatch.TEA, -0.1)

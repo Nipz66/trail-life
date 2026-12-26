@@ -299,6 +299,45 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   `user://step8b1_screenshots/` with FPS, and times entering and returning.
   `tools/board_check.tscn` also renders the trail's Sinhala signs.
 
+## Trail scenery (step 8B2)
+
+- Data: `TrailZone` resources (kind FOREST, STREAM, TEA, RIDGE or CAMP; starts
+  at a path distance; `barrier_distance`, the corridor's half width) in
+  `TrailData.zones`: forest from 0 m, stream 400 m, tea 540 m (16 m open
+  terraces), ridge 880 m, camp 1,110 m. Also `stream_points`, `waterfall_at`,
+  `vista_bridge`, `vista_peak`, `vista_peak_height`. `TrailSpot.sinhala_name`
+  (checkpoint banners "නැවතුම 1/2/3" above "CHECKPOINT 1/2/3").
+- `TrailShape` also cuts the stream bed and the pool below the waterfall,
+  levels a viewpoint platform, drops the ground beyond it and opens a valley
+  toward the bridge in the outer hills.
+- `TrailCorridor` (pure, cached, about 0.02 s): the walkable area, a union of
+  per-zone bands around the path plus pockets (start, campsite, pool,
+  viewpoint platform and the 28 m slope in front of it, the discovery passage
+  and its clearing). Its outline, minus the map edge, gives the barrier lines.
+  Queries: `is_walkable_area`, `is_near_path` (5.5 m, trees),
+  `is_on_path_edge` (2.3 m, low plants).
+- `TrailScenery` (seed 8802): continuous concave-polygon walls 0.8 m thick
+  along every barrier line, at least 1.9 m over the ground up to 2 m either
+  side (so no jump clears them); dressed as thicket, boulders, banks, scrub or
+  rock faces by zone. Stream ribbon, pool, waterfall rock (solid) and sheet,
+  footbridge (visual), trees on a jittered grid outside the 5.5 m clearance
+  and the viewpoint's view cone, tea rows, ferns and grass, viewpoint rail.
+  Meshes `SceneryNorth`, `ScenerySouth` (no shadows) and `Trees` (shadows).
+  `placements` lists what was placed (for tests).
+- `TrailVista` (@tool): a wider `DistantScenery` (peak from the trail data)
+  and one `VistaMesh`: hazed hillside, the ravine, the railway on its ledge
+  and the two-arch stone bridge. `bridge_point()`, `railway_point(across)`.
+- The water point is a hill spring (`WaterSource.spring`): mossy rock, trough
+  and bamboo spout; the rock is solid. The Old Stone Marker sits at the end of
+  a short bent passage behind boulders and plants; a small cairn at the
+  passage mouth is the hint from the path.
+- Ground colour shifts by zone (`TrailTerrain`).
+- Numbers: about 222k triangles, 75 draw calls (+125 HUD = 200). Cold build
+  1.4 to 1.7 s. Shortest walkable route start to campsite 1,212 m (86.7% of
+  the 1,397 m path).
+- `tools/capture_views.tscn -- --trail` captures only the six trail views and
+  a sprint, to `user://step8b2_screenshots/`.
+
 ## Player character (step 7B)
 
 - `player.tscn`: `Model` (`PlayerModel`, `scripts/player/player_model.gd`) holds

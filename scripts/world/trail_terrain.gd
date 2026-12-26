@@ -20,6 +20,8 @@ const PATH_BEHIND_START: float = 6.0
 @export var trail: TrailData = null
 
 var _generated: Array[Node] = []
+## Zone kind at each node of the shape's 10 m grid (for the grass colour).
+var _zone_kinds: PackedInt32Array = PackedInt32Array()
 
 
 func _ready() -> void:
@@ -40,6 +42,13 @@ func build() -> void:
 		push_warning("TrailTerrain: no trail set.")
 		return
 
+	_zone_kinds.clear()
+	var n: int = TrailShape.COARSE_CELLS + 1
+	for j: int in n:
+		for i: int in n:
+			var zone: TrailZone = shape.zone_near(-TrailShape.HALF + float(i) * TrailShape.COARSE,
+					-TrailShape.HALF + float(j) * TrailShape.COARSE)
+			_zone_kinds.append(zone.kind if zone != null else TrailZone.Kind.CAMP)
 	var ground := MeshKit.new()
 	_build_inner(ground, shape)
 	_build_outer(ground, shape)
@@ -170,8 +179,29 @@ func _ground_tri(kit: MeshKit, a: Vector3, b: Vector3, c: Vector3, inside: bool)
 	elif not inside and normal.y < 0.8:
 		colour = VillagePalette.shade(VillagePalette.Swatch.TEA, jitter)
 	else:
-		colour = VillagePalette.shade(VillagePalette.Swatch.GRASS, -0.12 + jitter)
+		colour = _ground_colour(center, jitter)
 	kit.tri(a, b, c, colour, Vector3.UP)
+
+
+## Grass by zone (8B2): a dark leafy floor in the forest, mossy by the
+## stream, fresh in the tea, pale and dry on the windy ridge.
+func _ground_colour(center: Vector3, jitter: float) -> Color:
+	var kind: int = TrailZone.Kind.CAMP
+	if not _zone_kinds.is_empty():
+		var n: int = TrailShape.COARSE_CELLS + 1
+		var i: int = clampi(int(round((center.x + TrailShape.HALF) / TrailShape.COARSE)), 0, TrailShape.COARSE_CELLS)
+		var j: int = clampi(int(round((center.z + TrailShape.HALF) / TrailShape.COARSE)), 0, TrailShape.COARSE_CELLS)
+		kind = _zone_kinds[j * n + i]
+	match kind:
+		TrailZone.Kind.FOREST:
+			return VillagePalette.shade(VillagePalette.Swatch.GRASS, -0.3 + jitter)
+		TrailZone.Kind.STREAM:
+			return VillagePalette.shade(VillagePalette.Swatch.GRASS, -0.22 + jitter)
+		TrailZone.Kind.TEA:
+			return VillagePalette.shade(VillagePalette.Swatch.GRASS, -0.1 + jitter)
+		TrailZone.Kind.RIDGE:
+			return VillagePalette.shade(VillagePalette.Swatch.GRASS, 0.06 + jitter)
+	return VillagePalette.shade(VillagePalette.Swatch.GRASS, -0.16 + jitter)
 
 
 ## A flat octagon of trodden earth (the campsite pad lies on level ground).

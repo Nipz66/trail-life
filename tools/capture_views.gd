@@ -3,13 +3,17 @@ extends Node
 ## window with VSync off, measures FPS at fixed viewpoints and during a sprint
 ## along the road, and saves a screenshot of each viewpoint to
 ## user://step7_screenshots/. First the greybox test scene (baseline), then
-## the village. Run (not headless):
+## the village, then (step 8B2) six views on the trail and a sprint along its
+## path, saved to user://step8b2_screenshots/. Run (not headless):
 ##   <godot> --path . res://tools/capture_views.tscn
+## Only the trail:   <godot> --path . res://tools/capture_views.tscn -- --trail
 ## It resets PlayerState and never saves the game. During the still views the
 ## player body is frozen; the sprint presses forward + sprint itself, so do not
 ## type while it runs.
 
 const SHOT_DIR: String = "user://step7_screenshots"
+const TRAIL_SHOT_DIR: String = "user://step8b2_screenshots"
+const TRAIL: TrailData = preload("res://resources/trails/easy_trail.tres")
 const GREYBOX_WORLD: String = "res://scenes/main/greybox_test.tscn"
 const VILLAGE_WORLD: String = "res://scenes/main/game_world.tscn"
 const WARMUP_SECONDS: float = 2.0
@@ -20,6 +24,7 @@ var _world: Node = null
 var _frame_times: PackedFloat32Array = PackedFloat32Array()
 var _recording: bool = false
 var _report: PackedStringArray = []
+var _shot_dir: String = SHOT_DIR
 
 
 func _ready() -> void:
@@ -27,31 +32,102 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	DirAccess.make_dir_recursive_absolute(SHOT_DIR)
+	DirAccess.make_dir_recursive_absolute(TRAIL_SHOT_DIR)
 	await get_tree().process_frame
 	_line("Adapter: %s (%s)" % [RenderingServer.get_video_adapter_name(),
 			RenderingServer.get_video_adapter_vendor()])
 	_line("Window: %s, VSync: %s, driver: %s" % [DisplayServer.window_get_size(),
 			DisplayServer.window_get_vsync_mode(), RenderingServer.get_current_rendering_driver_name()])
 
-	await _open_world(GREYBOX_WORLD)
-	await _view("greybox_spawn", Vector3.INF, 0.0)
-	_close_world()
+	var trail_only: bool = OS.get_cmdline_user_args().has("--trail")
+	if not trail_only:
+		await _open_world(GREYBOX_WORLD)
+		await _view("greybox_spawn", Vector3.INF, 0.0)
+		_close_world()
 
-	await _open_world(VILLAGE_WORLD)
-	await _view("spawn", Vector3(0, 0.05, 32), 0.0)
-	await _view("cafe", Vector3(1.5, 0.05, 22), 0.753)
-	await _view("kade", Vector3(-1.5, 0.05, 21), -0.918)
-	await _view("trail_entrance", _ground(0, -47), 0.0)
-	await _view("overlook_south", _ground(0, -50), PI)
-	await _view("terraces_east", _ground(45, 20), PI / 2.0)
-	await _sprint()
-	_close_world()
+		await _open_world(VILLAGE_WORLD)
+		await _view("spawn", Vector3(0, 0.05, 32), 0.0)
+		await _view("cafe", Vector3(1.5, 0.05, 22), 0.753)
+		await _view("kade", Vector3(-1.5, 0.05, 21), -0.918)
+		await _view("trail_entrance", _ground(0, -47), 0.0)
+		await _view("overlook_south", _ground(0, -50), PI)
+		await _view("terraces_east", _ground(45, 20), PI / 2.0)
+		await _sprint()
+		_close_world()
+		_save_report(SHOT_DIR)
 
-	var file: FileAccess = FileAccess.open(SHOT_DIR + "/results.txt", FileAccess.WRITE)
+	_report.clear()
+	_shot_dir = TRAIL_SHOT_DIR
+	await _trail_views()
+	_save_report(TRAIL_SHOT_DIR)
+	get_tree().quit()
+
+
+func _save_report(directory: String) -> void:
+	var file: FileAccess = FileAccess.open(directory + "/results.txt", FileAccess.WRITE)
 	file.store_string("\n".join(_report) + "\n")
 	file.close()
-	_line("Screenshots and results: %s" % ProjectSettings.globalize_path(SHOT_DIR))
-	get_tree().quit()
+	_line("Screenshots and results: %s" % ProjectSettings.globalize_path(directory))
+
+
+## The six trail views (step 8B2) and a sprint along the path, steering along
+## it like a player would.
+func _trail_views() -> void:
+	await _open_world(VILLAGE_WORLD, MapCatalog.TRAIL)
+	var shape: TrailShape = TrailShape.for_trail(TRAIL)
+	var path: TrailPath = shape.path
+	_line("Trail: %s" % TRAIL.display_name)
+	await _trail_view("trail_start", path, 4.0)
+	await _trail_view("trail_forest", path, 128.0)
+	# The waterfall: from the path just before the footbridge, facing the pool.
+	var pool: Vector2 = shape.pool_centre()
+	var stand: Vector2 = path.position_at(452.0)
+	await _view("trail_waterfall", shape.ground(stand) + Vector3.UP * 0.05, _yaw_toward(stand, pool))
+	await _trail_view("trail_tea", path, 612.0)
+	# The viewpoint: on the platform, facing the view.
+	var platform: Vector2 = shape.viewpoint_centre()
+	var facing: Vector2 = shape.vista_direction()
+	await _view("trail_viewpoint", shape.ground(platform) + Vector3.UP * 0.05, atan2(-facing.x, -facing.y))
+	await _trail_view("trail_campsite", path, path.length - 14.0)
+	await _trail_sprint(path, 700.0, 7.0)
+	_close_world()
+
+
+func _trail_view(view_name: String, path: TrailPath, s: float) -> void:
+	var shape: TrailShape = TrailShape.for_trail(TRAIL)
+	await _view(view_name, shape.ground(path.position_at(s)) + Vector3.UP * 0.05, path.yaw_at(s))
+
+
+static func _yaw_toward(from: Vector2, to: Vector2) -> float:
+	var d: Vector2 = to - from
+	return atan2(-d.x, -d.y)
+
+
+## Sprints along the path from `from_s`, turning the camera toward a point a
+## few metres ahead every frame.
+func _trail_sprint(path: TrailPath, from_s: float, seconds: float) -> void:
+	var shape: TrailShape = TrailShape.for_trail(TRAIL)
+	var player: PlayerMovement = _player()
+	player.teleport_to(shape.ground(path.position_at(from_s)) + Vector3.UP * 0.05, path.yaw_at(from_s))
+	player.set_physics_process(true)
+	await _wait(1.0)
+	var steer: Callable = func() -> void:
+		var p: Vector3 = player.global_position
+		var nearest := PackedFloat32Array([from_s])
+		path.distance_to(p.x, p.z, 10.0, nearest)
+		var ahead: Vector2 = path.position_at(nearest[0] + 5.0)
+		player.camera_rig.snap_to(_yaw_toward(Vector2(p.x, p.z), ahead))
+	get_tree().process_frame.connect(steer)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _measure("trail_sprint", seconds)
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	get_tree().process_frame.disconnect(steer)
+	var nearest_end := PackedFloat32Array([0.0])
+	var end: Vector3 = player.global_position
+	path.distance_to(end.x, end.z, 10.0, nearest_end)
+	_line("  sprint went from %.0f m to %.0f m along the path" % [from_s, nearest_end[0]])
 
 
 func _process(delta: float) -> void:
@@ -64,8 +140,9 @@ func _process(delta: float) -> void:
 		_frame_times.append(delta)
 
 
-func _open_world(path: String) -> void:
+func _open_world(path: String, map_id: StringName = MapCatalog.VILLAGE) -> void:
 	PlayerState.reset()
+	PlayerState.set_map(map_id)
 	_world = (load(path) as PackedScene).instantiate()
 	add_child(_world)
 	await get_tree().physics_frame
@@ -109,7 +186,7 @@ func _view(view_name: String, feet: Vector3, yaw: float) -> void:
 	await _measure(view_name, MEASURE_SECONDS)
 	await RenderingServer.frame_post_draw
 	var image: Image = get_viewport().get_texture().get_image()
-	image.save_png("%s/%s.png" % [SHOT_DIR, view_name])
+	image.save_png("%s/%s.png" % [_shot_dir, view_name])
 
 
 func _sprint() -> void:

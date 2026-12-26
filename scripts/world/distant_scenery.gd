@@ -41,6 +41,16 @@ const MIST_BANDS: Array[Vector3] = [
 ]
 const MIST_ALPHA: float = 0.5
 
+## Other maps (the trail, step 8B2) move and scale everything; the defaults
+## are the village's, so the village stays exactly as it was.
+@export var radius_scale: float = 1.0
+@export var height_scale: float = 1.0
+@export var peak_position: Vector2 = PEAK_POSITION
+@export var peak_height: float = PEAK_HEIGHT
+@export var peak_half_width: float = PEAK_HALF_WIDTH
+## Mist bands that start nearer than this (before scaling) are left out.
+@export var mist_min_radius: float = 0.0
+
 var _generated: Array[Node] = []
 
 
@@ -88,8 +98,8 @@ func _ridge_ring(kit: MeshKit, layer: Vector4, colour: Color, index: int) -> voi
 	noise.seed = int(layer.w)
 	noise.frequency = 0.9
 	noise.fractal_octaves = 3
-	var radius: float = layer.x
-	var peak_angle: float = _angle_of(PEAK_POSITION)
+	var radius: float = layer.x * radius_scale
+	var peak_angle: float = _angle_of(peak_position)
 	var low: Vector3
 	var high: Vector3
 	var prev_low: Vector3 = Vector3.ZERO
@@ -98,7 +108,7 @@ func _ridge_ring(kit: MeshKit, layer: Vector4, colour: Color, index: int) -> voi
 		var angle: float = TAU * float(k % SEGMENTS) / float(SEGMENTS)
 		var dir: Vector3 = Vector3(sin(angle), 0, cos(angle))
 		var n: float = noise.get_noise_1d(float(k % SEGMENTS) / float(SEGMENTS) * 8.0) * 0.5 + 0.5
-		var ridge: float = lerpf(layer.y, layer.z, pow(n, 1.4))
+		var ridge: float = lerpf(layer.y, layer.z, pow(n, 1.4)) * height_scale
 		if index <= 1:
 			# A soft gap in the near ridges around due south (+z).
 			var from_south: float = minf(angle, TAU - angle)
@@ -106,7 +116,7 @@ func _ridge_ring(kit: MeshKit, layer: Vector4, colour: Color, index: int) -> voi
 		# A broad dip around the landmark peak.
 		var from_peak: float = absf(angle_difference(angle, peak_angle))
 		ridge *= lerpf(PEAK_DIP[index], 1.0, smoothstep(PEAK_DIP_INNER, PEAK_DIP_OUTER, from_peak))
-		low = dir * (radius - 70.0) + Vector3.UP * BASE_Y
+		low = dir * (radius - 70.0 * radius_scale) + Vector3.UP * BASE_Y
 		high = dir * radius + Vector3.UP * ridge
 		if k > 0:
 			_band(kit, prev_low, low, high, prev_high, VillagePalette.MIST, colour, -dir)
@@ -118,7 +128,7 @@ func _ridge_ring(kit: MeshKit, layer: Vector4, colour: Color, index: int) -> voi
 ## the village, with a ridge line pulled toward the viewer so the east faces
 ## catch the light and the west faces are in shade.
 func _peak(kit: MeshKit) -> void:
-	var center: Vector3 = Vector3(PEAK_POSITION.x, 0, PEAK_POSITION.y)
+	var center: Vector3 = Vector3(peak_position.x, 0, peak_position.y)
 	var toward: Vector3 = -center.normalized()
 	var along: Vector3 = Vector3(toward.z, 0, -toward.x)  # to the viewer's right (east)
 	# Silhouette, west to east: shoulder, notch, summit, a small step, slope.
@@ -131,11 +141,11 @@ func _peak(kit: MeshKit) -> void:
 	]
 	var points: Array[Vector3] = []
 	for p: Vector2 in outline:
-		var y: float = BASE_Y + (PEAK_HEIGHT - BASE_Y) * p.y if p.y > 0.0 else BASE_Y
-		points.append(center + along * p.x * PEAK_HALF_WIDTH + Vector3.UP * maxf(y, BASE_Y))
+		var y: float = BASE_Y + (peak_height - BASE_Y) * p.y if p.y > 0.0 else BASE_Y
+		points.append(center + along * p.x * peak_half_width + Vector3.UP * maxf(y, BASE_Y))
 	# The spine: from the summit down toward the viewer.
 	var summit: Vector3 = points[7]
-	var foot: Vector3 = center + toward * 150.0 + Vector3.UP * BASE_Y
+	var foot: Vector3 = center + toward * 150.0 * radius_scale + Vector3.UP * BASE_Y
 	var spine_mid: Vector3 = summit.lerp(foot, 0.45) + toward * 20.0
 	var mist: Color = VillagePalette.MIST
 	var lit: Color = VillagePalette.PEAK_LIT
@@ -158,7 +168,7 @@ func _peak(kit: MeshKit) -> void:
 
 ## Peak colour: the face colour high up, fading to mist near the foot.
 func _peak_colour(p: Vector3, face: Color, mist: Color) -> Color:
-	var t: float = clampf((p.y - BASE_Y) / (PEAK_HEIGHT - BASE_Y), 0.0, 1.0)
+	var t: float = clampf((p.y - BASE_Y) / (peak_height - BASE_Y), 0.0, 1.0)
 	return mist.lerp(face, smoothstep(0.0, 0.7, t))
 
 
@@ -222,7 +232,10 @@ func _coloured_quad(kit: MeshKit, a: Vector3, b: Vector3, c: Vector3, d: Vector3
 func _mist_rings() -> ArrayMesh:
 	var kit := MeshKit.new()
 	var segments: int = 48
-	for band: Vector3 in MIST_BANDS:
+	for raw: Vector3 in MIST_BANDS:
+		if raw.x < mist_min_radius:
+			continue
+		var band: Vector3 = Vector3(raw.x * radius_scale, raw.y * radius_scale, raw.z * height_scale)
 		var clear: Color = Color(VillagePalette.MIST, 0.0)
 		var thick: Color = Color(VillagePalette.MIST, MIST_ALPHA)
 		var radii: Array[float] = [band.x, lerpf(band.x, band.y, 0.5), band.y]

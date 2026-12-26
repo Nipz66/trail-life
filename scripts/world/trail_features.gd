@@ -6,11 +6,14 @@ extends Node3D
 ##   start (a MapExit), and the entry "start" (also the map's spawn point);
 ## - a distance sign every `sign_interval` metres: "Campsite N m" on the front
 ##   (toward a hiker coming from the start), "Village N m" on the back;
-## - each checkpoint: a banner on two posts across the path, a
-##   TrailCheckpoint area and an entry of the same id (a few metres on);
-## - the water point (a WaterSource) with its sign, the rest area (a shelter
-##   with a bench), the hidden discovery (an old stone marker behind boulders,
-##   no sign, a TrailDiscovery area);
+## - each checkpoint: a banner on two posts across the path ("නැවතුම 1" above
+##   "CHECKPOINT 1"), a TrailCheckpoint area and an entry of the same id (a few
+##   metres on);
+## - the water point (a WaterSource built as a hill spring with a bamboo
+##   spout) with its sign, the rest area (a shelter with a bench), the hidden
+##   discovery (an old stone marker in a clearing at the end of a bent side
+##   passage, hidden by boulders and plants (TrailScenery); no sign, only a
+##   small cairn where the passage leaves the path; a TrailDiscovery area);
 ## - the campsite: its sign, the TrailCampsiteArea, the entry "campsite" and a
 ##   second "Return to village" sign at the far side of the pad;
 ## - a red-and-white pole on the outside of every sharp bend, so the way on
@@ -30,7 +33,7 @@ const SIGN_SIZE: Vector2 = Vector2(2.8, 1.0)
 const SIGN_POST_HEIGHT: float = 1.4
 ## Signs and posts reach this far into the ground (slopes never show a gap).
 const SINK: float = 0.3
-const CHECKPOINT_BANNER: Vector2 = Vector2(4.6, 0.6)
+const CHECKPOINT_BANNER: Vector2 = Vector2(4.6, 0.95)
 const CHECKPOINT_POST_HEIGHT: float = 2.6
 const CHECKPOINT_AREA: Vector3 = Vector3(12.0, 5.0, 3.0)
 ## Checkpoint entries (where a collapse wakes the player) are this far past
@@ -154,7 +157,7 @@ func _build_checkpoint(spot: TrailSpot) -> void:
 	var s: float = spot.distance
 	var yaw: float = path.yaw_at(s)
 	var centre: Vector3 = _ground(path.position_at(s))
-	var banner: SignBoard = _make_board("", spot.display_name.to_upper(), CHECKPOINT_BANNER,
+	var banner: SignBoard = _make_board(spot.sinhala_name, spot.display_name.to_upper(), CHECKPOINT_BANNER,
 			VillagePalette.Swatch.TEA)
 	banner.name = "Banner_%s" % spot.id
 	banner.post_height = CHECKPOINT_POST_HEIGHT + SINK
@@ -183,6 +186,7 @@ func _build_water(spot: TrailSpot) -> void:
 	var to_path: Vector2 = path.position_at(spot.distance) - spot_point
 	var tap := WaterSource.new()
 	tap.name = "WaterPoint"
+	tap.spring = true
 	tap.prompt_text = "Water"
 	tap.collision_layer = 5
 	tap.collision_mask = 0
@@ -237,20 +241,21 @@ func _build_discovery(spot: TrailSpot) -> void:
 		_kit.box(Transform3D(Basis(Vector3.UP, yaw), foot + Vector3.UP * band_y),
 				Vector3(0.54, 0.08, 0.46), VillagePalette.shade(VillagePalette.Swatch.TIN_ROOF, -0.3))
 	_kit.box(Transform3D(Basis(Vector3.UP, yaw), foot + Vector3.UP * 1.98), Vector3(0.56, 0.08, 0.48), moss)
-	# Boulders between the path and the stone, with gaps to walk through.
-	var side: float = signf(spot.side_offset) if spot.side_offset != 0.0 else 1.0
-	var boulder_colour: Color = VillagePalette.colour(VillagePalette.Swatch.TIN_ROOF)
-	var boulder_top: Color = VillagePalette.shade(VillagePalette.Swatch.TIN_ROOF, 0.12)
-	for spec: Vector3 in [Vector3(-5.5, 10.5, 1.0), Vector3(0.5, 11.5, 1.15), Vector3(6.0, 10.0, 0.95)]:
-		var at: Vector2 = path.offset_point(spot.distance + spec.x, side * spec.y)
-		var base: Vector3 = _ground(at)
-		var scale: Vector3 = Vector3(1.7, 1.35, 1.45) * spec.z
-		var centre: Vector3 = base + Vector3.UP * (scale.y * 0.72)
-		var basis := Basis(Vector3.UP, yaw + spec.x * 0.3).scaled(scale)
-		_kit.ball(Transform3D(basis, centre), boulder_colour, boulder_top)
-		var top: float = maxf(centre.y + scale.y * 0.8, base.y + 1.95)
-		var solid_size := Vector3(scale.x * 1.5, top - (base.y - SINK), scale.z * 1.5)
-		_solid_shape(Vector3(centre.x, (top + base.y - SINK) * 0.5, centre.z), solid_size, yaw + spec.x * 0.3)
+	# The one hint from the path: a small cairn of flat stones where the
+	# passage to the stone leaves the path (low, no collision).
+	var passage: PackedVector2Array = TrailCorridor.for_trail(trail).passage
+	if passage.size() >= 2:
+		var mouth: Vector2 = passage[0]
+		var cairn_at: Vector2 = mouth + (mouth - path.position_at(spot.distance - 9.0)).normalized() * 0.2 \
+				+ path.tangent_at(spot.distance) * 2.3
+		var base: Vector3 = _ground(cairn_at)
+		var heights: Array[float] = [0.0, 0.17, 0.31, 0.43]
+		var sizes: Array[Vector3] = [Vector3(0.55, 0.2, 0.45), Vector3(0.42, 0.16, 0.36),
+				Vector3(0.32, 0.14, 0.27), Vector3(0.2, 0.12, 0.18)]
+		for k: int in heights.size():
+			_kit.ball(Transform3D(Basis(Vector3.UP, 0.7 * float(k)).scaled(sizes[k]),
+					base + Vector3.UP * (heights[k] + sizes[k].y * 0.6)), stone,
+					VillagePalette.shade(VillagePalette.Swatch.TIN_ROOF, 0.05))
 
 	var area := TrailDiscovery.new()
 	area.name = "Discovery_%s" % spot.id

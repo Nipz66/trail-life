@@ -4,7 +4,11 @@ extends "res://tests/base_test_case.gd"
 ## the mesh); map edges and fall limit; entries on clear ground; solids tall
 ## enough; a physics walker that walks the whole path both ways; a stuck scan
 ## along the trail; the budget; signs; and checkpoints, the discovery and the
-## campsite registering through TrailManager. Each test that needs collision
+## campsite registering through TrailManager. Step 8B2 adds: no shortcut
+## between the legs (shortest route at least 85% of the path), barriers too
+## tall to jump, plants clear of the path and the camera, the viewpoint's
+## peak, railway and bridge in view, the spring and the Sinhala checkpoint
+## banners. Each test that needs collision
 ## builds its own map and waits a physics frame. PlayerState, TrailManager
 ## and SurvivalManager are restored after every test.
 
@@ -180,12 +184,24 @@ func test_every_sharp_bend_is_marked() -> void:
 
 # ---- The ground ----------------------------------------------------------------
 
+## Slopes where the player can go (inside the barriers; the valley and the
+## drop beyond the viewpoint are steeper, but out of reach).
 func test_slopes_inside_the_map_are_walkable() -> void:
 	var shape: TrailShape = _shape()
+	var corridor: TrailCorridor = TrailCorridor.for_trail(TRAIL)
 	var worst: float = 0.0
 	var n: int = TrailShape.CELLS
 	for j: int in n:
 		for i: int in n:
+			var corner: Vector3 = shape.grid_point(i, j)
+			var reachable: bool = false
+			for offset: Vector2 in [Vector2.ZERO, Vector2(TrailShape.CELL, 0.0),
+					Vector2(0.0, TrailShape.CELL), Vector2(TrailShape.CELL, TrailShape.CELL)]:
+				if corridor.is_walkable_area(Vector2(corner.x, corner.z) + offset):
+					reachable = true
+					break
+			if not reachable:
+				continue
 			var h: float = shape.grid_height(i, j)
 			worst = maxf(worst, absf(shape.grid_height(i + 1, j) - h) / TrailShape.CELL)
 			worst = maxf(worst, absf(shape.grid_height(i, j + 1) - h) / TrailShape.CELL)
@@ -244,14 +260,19 @@ func test_edges_hold_and_the_fall_limit_is_below_the_ground() -> void:
 	assert_true(map.is_in_group("game_map"))
 	assert_eq(map.survival_zone, GameMap.SurvivalZone.TRAIL, "the trail drains at the trail rate")
 	assert_eq(map.half_extent, TrailShape.HALF)
+	# The barriers along the path stand inside the map; look past them.
+	var scenery: Array[RID] = []
+	for node: Node in map.get_node("Scenery").find_children("*", "CollisionObject3D", true, false):
+		scenery.append((node as CollisionObject3D).get_rid())
 	for direction: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
 		var inside: Vector3 = direction * (TrailShape.HALF - 10.0)
 		var top: float = maxf(shape.height(inside.x, inside.z),
 				shape.height(inside.x + direction.x * 10.0, inside.z + direction.z * 10.0))
 		for lift: float in [1.0, 60.0]:
 			var from: Vector3 = inside + Vector3.UP * (top + lift)
-			var hit: Dictionary = _space(map).intersect_ray(
-					PhysicsRayQueryParameters3D.create(from, from + direction * 20.0))
+			var query := PhysicsRayQueryParameters3D.create(from, from + direction * 20.0)
+			query.exclude = scenery
+			var hit: Dictionary = _space(map).intersect_ray(query)
 			assert_false(hit.is_empty(), "a wall %.0f m up toward %s" % [lift, direction])
 			if not hit.is_empty():
 				assert_true(absf((hit["position"] as Vector3).dot(direction) - TrailShape.HALF) < 0.01,
@@ -370,24 +391,241 @@ func test_a_walker_walks_back_from_the_campsite_to_the_start() -> void:
 func test_no_spot_along_the_trail_traps_the_player() -> void:
 	var map: GameMap = await _add_trail()
 	var shape: TrailShape = _shape()
-	var near_path: Callable = func(x: float, z: float) -> bool:
-		return shape.approx_distance(x, z) <= 26.0
+	var corridor: TrailCorridor = TrailCorridor.for_trail(TRAIL)
 	var started: int = Time.get_ticks_msec()
-	var result: Dictionary = WalkScan.find_traps(_space(map), Vector2(-199, -199),
-			Vector2i(399, 399), 1.0, map.get_spawn().global_position, 150.0, -50.0, near_path)
-	print("    stuck scan: %d cells reachable, %.1f s" % [result["reach"],
-			float(Time.get_ticks_msec() - started) / 1000.0])
+	var grid: Dictionary = _scan_trail(map)
+	var result: Dictionary = WalkScan.find_traps_in(grid, map.get_spawn().global_position)
+	print("    stuck scan: %d cells reachable (walkable area %.0f m2), %.1f s" % [result["reach"],
+			_area(corridor), float(Time.get_ticks_msec() - started) / 1000.0])
 	assert_true(result["start_walkable"], "the start is walkable")
 	var traps: PackedStringArray = result["traps"]
 	assert_true(traps.is_empty(), "%d trap spots, e.g. %s" % [traps.size(), ", ".join(traps.slice(0, 8))])
-	assert_true(result["reach"] > 40000, "the whole trail is reachable (%d cells)" % result["reach"])
-	# The campsite and the discovery are among the reachable cells.
-	for target: Vector2 in [shape.campsite_centre(),
-			shape.spot_position(TRAIL.get_first_spot(TrailSpot.Kind.DISCOVERY))]:
-		var feet: Vector3 = shape.ground(target)
-		assert_true(MovementScript.is_start_clear(_space(map), feet + Vector3(1.2, 0, 1.2)) \
-				or MovementScript.is_start_clear(_space(map), feet + Vector3(-1.2, 0, -1.2)),
-				"room to stand near %s" % target)
+	assert_true(float(result["reach"]) > _area(corridor) * 0.8,
+			"the whole trail is reachable (%d cells)" % result["reach"])
+	# Nobody gets past the barriers: every reachable cell is in the walkable
+	# area or right at its edge.
+	var reached: Dictionary = result["reached"]
+	var outside: PackedStringArray = PackedStringArray()
+	for index: int in reached:
+		var p: Vector2 = _grid_point(grid, index)
+		var near: bool = false
+		for offset: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			if corridor.is_walkable_area(p + offset):
+				near = true
+				break
+		if not near:
+			outside.append(str(p))
+	assert_true(outside.is_empty(), "%d reachable cells beyond the barriers, e.g. %s" % [
+			outside.size(), ", ".join(outside.slice(0, 8))])
+	# The campsite, the viewpoint, the water point and the hidden discovery
+	# can all be reached.
+	var targets: Dictionary = {"campsite": shape.campsite_centre(),
+			"viewpoint": shape.viewpoint_centre(),
+			"water": shape.spot_position(TRAIL.get_first_spot(TrailSpot.Kind.WATER)),
+			"discovery": shape.spot_position(TRAIL.get_first_spot(TrailSpot.Kind.DISCOVERY))}
+	for target_name: String in targets:
+		assert_true(_reached_near(grid, reached, targets[target_name], 2.5),
+				"the %s can be reached" % target_name)
+
+
+## The shortest walkable route from the start to the campsite is at least 85%
+## of the path: the barriers leave no shortcut between the legs.
+func test_no_shortcut_between_the_legs() -> void:
+	var map: GameMap = await _add_trail()
+	var shape: TrailShape = _shape()
+	var started: int = Time.get_ticks_msec()
+	var grid: Dictionary = _scan_trail(map)
+	var route: Dictionary = WalkScan.shortest_route(grid, shape.start_centre(), shape.campsite_centre())
+	var path_length: float = shape.path.length
+	print("    shortest route %.0f m of %.0f m path (%.1f%%), %.1f s" % [route["length"], path_length,
+			100.0 * float(route["length"]) / path_length, float(Time.get_ticks_msec() - started) / 1000.0])
+	assert_true(route["found"], "the campsite can be reached from the start")
+	assert_true(float(route["length"]) >= path_length * 0.85,
+			"shortest route %.0f m, at least %.0f m" % [route["length"], path_length * 0.85])
+
+
+## Scans the whole trail map (1 m cells; everything within 45 m of the path).
+func _scan_trail(map: GameMap) -> Dictionary:
+	var shape: TrailShape = _shape()
+	var include: Callable = func(x: float, z: float) -> bool:
+		return shape.approx_distance(x, z) <= 45.0
+	return WalkScan.scan_grid(_space(map), Vector2(-199, -199), Vector2i(399, 399), 1.0,
+			150.0, -60.0, include)
+
+
+static func _grid_point(grid: Dictionary, index: int) -> Vector2:
+	var size: Vector2i = grid["size"]
+	return (grid["origin"] as Vector2) + Vector2(float(index % size.x), float(index / size.x)) \
+			* float(grid["step"])
+
+
+static func _reached_near(grid: Dictionary, reached: Dictionary, target: Vector2, radius: float) -> bool:
+	var step: float = grid["step"]
+	var cells: int = int(ceil(radius / step))
+	for dj: int in range(-cells, cells + 1):
+		for di: int in range(-cells, cells + 1):
+			var p: Vector2 = target + Vector2(float(di), float(dj)) * step
+			if p.distance_to(target) <= radius and reached.has(WalkScan.cell_of(grid, p)):
+				return true
+	return false
+
+
+## Walkable area of the corridor in square metres.
+static func _area(corridor: TrailCorridor) -> float:
+	var total: float = 0.0
+	for outline: PackedVector2Array in corridor.outers:
+		total += absf(_polygon_area(outline))
+	for hole: PackedVector2Array in corridor.holes:
+		total -= absf(_polygon_area(hole))
+	return total
+
+
+static func _polygon_area(polygon: PackedVector2Array) -> float:
+	var sum: float = 0.0
+	for i: int in polygon.size():
+		sum += polygon[i].cross(polygon[(i + 1) % polygon.size()])
+	return sum * 0.5
+
+
+# ---- Scenery (step 8B2) --------------------------------------------------------
+
+## The barrier walls stand at least 1.9 m over the ground up to 2 m either side,
+## so no jump gets over them.
+func test_barriers_are_too_tall_to_jump() -> void:
+	var map: GameMap = await _add_trail()
+	var shape: TrailShape = _shape()
+	var corridor: TrailCorridor = TrailCorridor.for_trail(TRAIL)
+	var checked: int = 0
+	var worst: float = INF
+	var worst_at: Vector2 = Vector2.ZERO
+	for line: Dictionary in corridor.barriers:
+		var points: PackedVector2Array = line["points"]
+		var outward: PackedVector2Array = line["outward"]
+		for k: int in range(0, points.size(), 3):
+			var p: Vector2 = points[k]
+			var hit: Dictionary = _space(map).intersect_ray(PhysicsRayQueryParameters3D.create(
+					Vector3(p.x, 300.0, p.y), Vector3(p.x, -60.0, p.y)))
+			if hit.is_empty():
+				continue
+			var ground: float = -INF
+			for reach: float in [-2.0, -1.0, 0.0, 1.0, 2.0]:
+				var q: Vector2 = p + outward[k] * reach
+				ground = maxf(ground, shape.height(q.x, q.y))
+			var tall: float = (hit["position"] as Vector3).y - ground
+			if tall < worst:
+				worst = tall
+				worst_at = p
+			checked += 1
+	print("    barriers: %.0f m, lowest %.2f m over the ground near it" % [corridor.barrier_length(), worst])
+	assert_true(checked > 500, "%d barrier points checked" % checked)
+	assert_true(worst >= 1.89, "barrier only %.2f m tall at %s" % [worst, worst_at])
+
+
+## Trees and tall shrubs keep back from the path, and the camera behind a
+## walker on the path never hits the scenery.
+func test_plants_keep_the_path_and_the_camera_clear() -> void:
+	var map: GameMap = await _add_trail()
+	var shape: TrailShape = _shape()
+	var path: TrailPath = shape.path
+	var scenery: TrailScenery = map.get_node("Scenery") as TrailScenery
+	var limits: Dictionary = {"tree": TrailCorridor.TREE_CLEARANCE - 0.5, "barrier": 3.0,
+			"fern": 1.4, "tea": 1.4}
+	var counts: Dictionary = {}
+	for placement: Dictionary in scenery.placements:
+		var kind: String = placement["kind"]
+		var p: Vector3 = placement["position"]
+		var d: float = path.distance_to(p.x, p.z, 40.0)
+		counts[kind] = int(counts.get(kind, 0)) + 1
+		if limits.has(kind) and d < limits[kind]:
+			assert_true(false, "%s %.1f m from the path at %s" % [kind, d, p])
+			return
+	assert_true(int(counts.get("tree", 0)) > 100, "trees placed: %s" % counts)
+	# The camera at its default distance and pitch, behind a walker facing
+	# along the path, in both directions.
+	var colliders: Array[RID] = []
+	for node: Node in scenery.find_children("*", "CollisionObject3D", true, false):
+		colliders.append((node as CollisionObject3D).get_rid())
+	var pitch: float = deg_to_rad(-20.0)
+	var blocked: PackedStringArray = PackedStringArray()
+	var s: float = 6.0
+	while s <= path.length - 6.0:
+		for direction: float in [1.0, -1.0]:
+			var pivot: Vector3 = shape.ground(path.position_at(s)) + Vector3.UP * 1.5
+			var back: Vector2 = -path.tangent_at(s) * direction
+			var camera: Vector3 = pivot + Vector3(back.x, 0.0, back.y) * 5.0 * cos(pitch) \
+					+ Vector3.UP * 5.0 * -sin(pitch)
+			var query := PhysicsRayQueryParameters3D.create(pivot, camera)
+			var hit: Dictionary = _space(map).intersect_ray(query)
+			if not hit.is_empty() and colliders.has((hit["collider"] as CollisionObject3D).get_rid()):
+				blocked.append("%.0f m" % s)
+		s += 3.0
+	assert_true(blocked.is_empty(), "the camera hits the scenery at %s" % ", ".join(blocked))
+
+
+## From the viewpoint, the default camera sees the peak, the railway and the
+## stone bridge, with nothing nearby in front of them.
+func test_viewpoint_shows_the_peak_railway_and_bridge() -> void:
+	var map: GameMap = await _add_trail()
+	var shape: TrailShape = _shape()
+	var vista: TrailVista = map.get_node("Vista") as TrailVista
+	var platform: Vector2 = shape.viewpoint_centre()
+	var facing: Vector2 = shape.vista_direction()
+	var pitch: float = deg_to_rad(-20.0)
+	var pivot: Vector3 = shape.ground(platform) + Vector3.UP * 1.5
+	var camera: Vector3 = pivot - Vector3(facing.x, 0.0, facing.y) * 5.0 * cos(pitch) \
+			+ Vector3.UP * 5.0 * -sin(pitch)
+	var forward: Vector3 = Vector3(facing.x * cos(pitch), sin(pitch), facing.y * cos(pitch))
+	var right: Vector3 = forward.cross(Vector3.UP).normalized()
+	var up: Vector3 = right.cross(forward)
+	var half_v: float = deg_to_rad(35.0)
+	var half_h: float = atan(tan(half_v) * 1280.0 / 720.0)
+	var targets: Dictionary = {
+			"peak": Vector3(TRAIL.vista_peak.x, TRAIL.vista_peak_height, TRAIL.vista_peak.y),
+			"bridge": vista.bridge_point(),
+			"railway left": vista.railway_point(-90.0),
+			"railway right": vista.railway_point(90.0)}
+	for target_name: String in targets:
+		var target: Vector3 = targets[target_name]
+		var to: Vector3 = target - camera
+		var horizontal: float = atan2(to.dot(right), to.dot(forward))
+		var vertical: float = atan2(to.dot(up), to.dot(forward))
+		assert_true(to.dot(forward) > 0.0 and absf(horizontal) < half_h - 0.05
+				and absf(vertical) < half_v - 0.05,
+				"the %s is in the frame (%.0f, %.0f degrees)" % [target_name,
+				rad_to_deg(horizontal), rad_to_deg(vertical)])
+		# Nothing of the trail map's ground rises in front of it.
+		var hidden: bool = false
+		for k: int in range(1, 200):
+			var q: Vector3 = camera.lerp(target, float(k) / 200.0)
+			if absf(q.x) > TrailShape.HALF or absf(q.z) > TrailShape.HALF:
+				break
+			if shape.height(q.x, q.z) > q.y:
+				hidden = true
+				break
+		assert_false(hidden, "the %s is hidden by the ground" % target_name)
+	# The bridge has two arches and a deck (the mesh is built).
+	assert_true(vista.get_node_or_null("VistaMesh") != null, "the vista mesh is built")
+
+
+func test_water_point_is_a_hill_spring() -> void:
+	var map: GameMap = await _add_trail()
+	var tap: WaterSource = map.get_node("Features/WaterPoint") as WaterSource
+	assert_true(tap != null and tap.spring, "the water point is a spring")
+	if tap != null:
+		assert_true(tap.find_child("SpringCollision", true, false) != null, "the spring has a solid rock")
+
+
+func test_checkpoint_banners_show_their_sinhala_numbers() -> void:
+	var map: GameMap = await _add_trail()
+	var features: Node = map.get_node("Features")
+	var number: int = 0
+	for spot: TrailSpot in TRAIL.get_spots(TrailSpot.Kind.CHECKPOINT):
+		number += 1
+		var banner: SignBoard = features.get_node_or_null("Banner_%s" % spot.id) as SignBoard
+		assert_true(banner != null, "a banner for %s" % spot.id)
+		if banner != null:
+			assert_eq(banner.sinhala_text, "නැවතුම %d" % number)
+			assert_eq(banner.english_text, "CHECKPOINT %d" % number)
 
 
 # ---- Build time and budget -----------------------------------------------------

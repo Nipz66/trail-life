@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scripts/world/trail_terrain.gd" id="2_terrain"]
 [ext_resource type="Script" path="res://scripts/world/trail_features.gd" id="3_features"]
 [ext_resource type="Resource" path="res://resources/trails/easy_trail.tres" id="4_trail"]
+[ext_resource type="Script" path="res://scripts/world/trail_scenery.gd" id="5_scenery"]
+[ext_resource type="Script" path="res://scripts/world/trail_vista.gd" id="6_vista"]
 
 [sub_resource type="BoxShape3D" id="Shape_wall_ns"]
 size = Vector3(404, 240, 2)
@@ -23,6 +25,14 @@ trail = ExtResource("4_trail")
 
 [node name="Features" type="Node3D" parent="."]
 script = ExtResource("3_features")
+trail = ExtResource("4_trail")
+
+[node name="Scenery" type="Node3D" parent="."]
+script = ExtResource("5_scenery")
+trail = ExtResource("4_trail")
+
+[node name="Vista" type="Node3D" parent="."]
+script = ExtResource("6_vista")
 trail = ExtResource("4_trail")
 
 [node name="Boundary" type="StaticBody3D" parent="."]

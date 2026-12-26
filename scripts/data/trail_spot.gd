@@ -10,6 +10,8 @@ enum Kind { CHECKPOINT, DISCOVERY, WATER, REST, VIEWPOINT, CAMPSITE }
 @export var id: StringName = &""
 ## Shown to the player ("Discovered: <name>.").
 @export var display_name: String = ""
+## Sinhala line shown above the name on the spot's sign, if any ("නැවතුම 1").
+@export var sinhala_name: String = ""
 @export var kind: Kind = Kind.CHECKPOINT
 ## Metres along the path from the start.
 @export var distance: float = 0.0

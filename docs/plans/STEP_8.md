@@ -289,4 +289,18 @@ See the final report of each part.
     slope test.
   - `tools/trail_capture.tscn` takes the 8B1 screenshots; the six trail views
     in `capture_views` stay for 8B2.
-- 8B2: not started.
+- 8B2: built (2026-12-27 session), waiting for the owner's test. Differences
+  from the plan above and additions:
+  - Barriers (thicket, boulders, banks, rock faces, the stream) along a
+    walkable corridor stop shortcuts between the legs: shortest walkable route
+    1,212 m of 1,397 m (86.7%), tested on a 1 m physics grid.
+  - Five zones: forest, stream and waterfall, open tea terraces, ridge with
+    the viewpoint, campsite. The railway is not a separate resource; the
+    distant railway and stone bridge are built by `TrailVista` from
+    `TrailData.vista_bridge`.
+  - The water point is a hill spring with a bamboo spout, moved to the uphill
+    side of the path. Checkpoint banners are 4.6 x 0.95 m with "නැවතුම N".
+  - The stuck scan now covers 45 m either side of the path and also checks
+    that nobody gets past a barrier and that the campsite, viewpoint, water
+    point and discovery are reachable. The slope test only covers the
+    walkable area (the valley and the drop beyond the viewpoint are steeper).

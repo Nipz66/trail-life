@@ -2,7 +2,8 @@ extends Node
 ## Developer tool: renders sign boards close up, one image each, so Sinhala
 ## glyphs can be checked for clipping: the village gate board (step 7) to
 ## user://board_check.png and the trail's signs (step 8B1) to
-## user://board_check_<name>.png.
+## user://board_check_<name>.png, and a
+## checkpoint banner (step 8B2) to user://board_check_checkpoint.png.
 
 const BOARDS: Array[Dictionary] = [
 	{"file": "board_check", "sinhala": "කඳු පාර", "english": "TRAIL", "size": Vector2(2.4, 0.95)},
@@ -13,6 +14,8 @@ const BOARDS: Array[Dictionary] = [
 	{"file": "board_check_water", "sinhala": "වතුර", "english": "Water", "size": Vector2(1.8, 0.9)},
 	{"file": "board_check_return", "sinhala": "ගමට ආපසු", "english": "Return to village",
 		"size": Vector2(2.8, 1.0)},
+	{"file": "board_check_checkpoint", "sinhala": "නැවතුම 1", "english": "CHECKPOINT 1",
+		"size": Vector2(4.6, 0.95)},
 ]
 
 
