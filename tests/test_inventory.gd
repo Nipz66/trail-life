@@ -6,6 +6,7 @@ extends "res://tests/base_test_case.gd"
 const InventoryScript: GDScript = preload("res://scripts/systems/inventory_manager.gd")
 const EconomyScript: GDScript = preload("res://scripts/systems/economy_manager.gd")
 const SaveScript: GDScript = preload("res://scripts/systems/save_manager.gd")
+const SurvivalScript: GDScript = preload("res://scripts/systems/survival_manager.gd")
 const TEST_PATH: String = "user://tests/save.json"
 const BACK: int = ItemData.Slot.BACK
 const FEET: int = ItemData.Slot.FEET
@@ -35,6 +36,8 @@ func _make(balance: int = 100000) -> Node:
 		economy.spend(1000 - balance, "test spending")
 	var manager: Node = InventoryScript.new()
 	manager.economy = economy
+	manager.survival = SurvivalScript.new()
+	_nodes.append(manager.survival)
 	_nodes.append(economy)
 	_nodes.append(manager)
 	return manager
@@ -389,18 +392,83 @@ func test_use_at_zero_quantity_is_refused() -> void:
 	assert_eq(_snapshot(manager), before)
 
 
-func test_use_is_disabled_with_a_message_until_step_8() -> void:
+func test_food_water_and_first_aid_restore_their_stat_and_are_consumed() -> void:
 	var manager: Node = _make()
+	var survival: Node = manager.survival
 	_buy(manager, "first_aid_kit")
-	_buy(manager, "food_pack")
+	_buy(manager, "food_pack", 2)
 	_buy(manager, "water")
+	survival.set_stat(&"health", 30.0)
+	survival.set_stat(&"hunger", 40.0)
+	survival.set_stat(&"hydration", 50.0)
+	assert_true(manager.use_item("first_aid_kit")["ok"])
+	assert_eq(survival.get_stat(&"health"), 70.0)
+	assert_eq(manager.get_quantity("first_aid_kit"), 0)
+	assert_true(manager.use_item("food_pack")["ok"])
+	assert_eq(survival.get_stat(&"hunger"), 75.0)
+	assert_eq(manager.get_quantity("food_pack"), 1)
+	assert_true(manager.use_item("water")["ok"])
+	assert_eq(survival.get_stat(&"hydration"), 80.0)
+	assert_eq(manager.get_quantity("water"), 0)
+	assert_false(manager.use_item("water")["ok"], "none left")
+
+
+func test_using_never_goes_above_100() -> void:
+	var manager: Node = _make()
+	_buy(manager, "food_pack")
+	manager.survival.set_stat(&"hunger", 90.0)
+	assert_true(manager.use_item("food_pack")["ok"])
+	assert_eq(manager.survival.get_stat(&"hunger"), 100.0)
+
+
+func test_an_item_is_not_wasted_when_its_stat_is_full() -> void:
+	var manager: Node = _make()
+	for item_id: String in ["first_aid_kit", "food_pack", "water"]:
+		_buy(manager, item_id)
 	for item_id: String in ["first_aid_kit", "food_pack", "water"]:
 		var before: Dictionary = _snapshot(manager)
 		var result: Dictionary = manager.use_item(item_id)
 		assert_false(result["ok"], item_id)
-		assert_eq(result["message"], manager.USE_UNAVAILABLE)
-		assert_eq(_snapshot(manager), before, "using must not consume %s yet" % item_id)
-	assert_false(manager.use_item("tent")["ok"])
+		assert_true(String(result["message"]).contains("already full"), result["message"])
+		assert_eq(_snapshot(manager), before, "%s must not be spent" % item_id)
+		assert_false(manager.can_use(item_id)["ok"])
+
+
+func test_the_bottle_is_a_drink_that_needs_water_in_it() -> void:
+	var manager: Node = _make()
+	_buy(manager, "water_bottle")
+	var survival: Node = manager.survival
+	var before: Dictionary = _snapshot(manager)
+	assert_false(manager.use_item("water_bottle")["ok"], "not thirsty")
+	assert_eq(_snapshot(manager), before, "a full bottle is not wasted")
+	survival.set_stat(&"hydration", 20.0)
+	var result: Dictionary = manager.use_item("water_bottle")
+	assert_true(result["ok"], result["message"])
+	assert_eq(survival.get_stat(&"hydration"), 70.0)
+	assert_false(manager.is_bottle_full(), "empty after drinking")
+	assert_eq(manager.get_quantity("water_bottle"), 1, "the bottle is kept")
+	var empty: Dictionary = manager.use_item("water_bottle")
+	assert_false(empty["ok"])
+	assert_true(String(empty["message"]).contains("empty"), empty["message"])
+	manager.set_bottle_full(true)
+	assert_true(manager.use_item("water_bottle")["ok"], "works again after a refill")
+
+
+func test_things_that_are_not_consumables_cannot_be_used() -> void:
+	var manager: Node = _make()
+	_buy(manager, "flashlight")
+	assert_false(manager.use_item("flashlight")["ok"])
+	assert_false(manager.use_item("nothing")["ok"])
+
+
+func test_shoes_set_the_uphill_multiplier() -> void:
+	var manager: Node = _make()
+	assert_eq(manager.get_uphill_multiplier(), 1.0)
+	_buy(manager, "hiking_shoes")
+	assert_true(manager.is_equipped("hiking_shoes"))
+	assert_eq(manager.get_uphill_multiplier(), 0.75)
+	manager.unequip("hiking_shoes")
+	assert_eq(manager.get_uphill_multiplier(), 1.0)
 
 
 # ---- Flashlight ------------------------------------------------------------

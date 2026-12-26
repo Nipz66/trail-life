@@ -24,15 +24,16 @@ signal flashlight_changed(is_on: bool)
 ## Emitted once after every change, for screens that redraw.
 signal inventory_changed
 
-const USE_UNAVAILABLE: String = "Not available yet. It works in the hiking update."
 ## Sanity limit for a saved quantity.
 const MAX_SAVED_QUANTITY: int = 9999
 ## Largest whole number a float can hold exactly; JSON numbers arrive as floats.
 const MAX_SAFE_INT: float = 9007199254740991.0
 const SLOTS: Array[int] = [ItemData.Slot.BACK, ItemData.Slot.FEET, ItemData.Slot.HAND]
 
-## Tests give it their own EconomyManager. Null means the Autoload.
+## Tests give it their own EconomyManager and SurvivalManager. Null means the
+## Autoload.
 var economy: Node = null
+var survival: Node = null
 
 ## item id -> quantity, for carried items only.
 var _carried: Dictionary = {}
@@ -233,9 +234,10 @@ func drop(item_id: String) -> Dictionary:
 	return _ok("Dropped the %s." % item.display_name)
 
 
-## Whether the item can be used now, with the reason when it cannot. The food,
-## water and first aid effects are connected to the survival stats in step 8;
-## until then they are refused with a short message.
+## Whether the item can be used now, with the reason when it cannot. Food,
+## water and first aid act on the survival stats and are refused (nothing is
+## spent) when every stat they restore is already full. The bottle is a drink:
+## it needs to be full, and it is empty afterwards.
 func can_use(item_id: String) -> Dictionary:
 	var item: ItemData = ItemCatalog.get_item(item_id)
 	if item == null:
@@ -244,11 +246,35 @@ func can_use(item_id: String) -> Dictionary:
 		return _refuse("You do not have any %s." % item.display_name)
 	if not item.is_usable():
 		return _refuse("The %s cannot be used." % item.display_name)
-	return _refuse(USE_UNAVAILABLE)
+	if item.refillable and not _bottle_full:
+		return _refuse("The bottle is empty. Refill it at a water point.")
+	return _get_survival().call("can_apply", item.health_restore,
+			item.hunger_restore, item.hydration_restore)
 
 
 func use_item(item_id: String) -> Dictionary:
-	return can_use(item_id)
+	var check: Dictionary = can_use(item_id)
+	if not check["ok"]:
+		return check
+	var item: ItemData = ItemCatalog.get_item(item_id)
+	_get_survival().call("apply_effects", item.health_restore, item.hunger_restore,
+			item.hydration_restore)
+	if item.refillable:
+		_bottle_full = false
+		bottle_changed.emit(false)
+	else:
+		var carried: Dictionary = _carried.duplicate()
+		_take(carried, item_id)
+		_commit(carried, _equipped)
+		item_removed.emit(item_id, 1)
+	inventory_changed.emit()
+	return _ok(_use_message(item))
+
+
+## How much shoes save when walking uphill (1.0 with none).
+func get_uphill_multiplier() -> float:
+	var shoes: ItemData = ItemCatalog.get_item(get_equipped_id(ItemData.Slot.FEET))
+	return shoes.uphill_energy_multiplier if shoes != null else 1.0
 
 
 ## Sets the bottle full or empty (water points and drinking come in step 8).
@@ -324,6 +350,25 @@ func reset() -> void:
 
 func _get_economy() -> Node:
 	return economy if economy != null else EconomyManager
+
+
+func _get_survival() -> Node:
+	return survival if survival != null else SurvivalManager
+
+
+func _use_message(item: ItemData) -> String:
+	var parts: PackedStringArray = []
+	if item.health_restore > 0:
+		parts.append("health +%d" % item.health_restore)
+	if item.hunger_restore > 0:
+		parts.append("hunger +%d" % item.hunger_restore)
+	if item.hydration_restore > 0:
+		parts.append("hydration +%d" % item.hydration_restore)
+	var verb: String = "Drank" if item.hydration_restore > 0 and item.health_restore == 0 \
+			and item.hunger_restore == 0 else "Used"
+	if item.hunger_restore > 0 and item.hydration_restore == 0:
+		verb = "Ate"
+	return "%s the %s: %s." % [verb, item.display_name, ", ".join(parts)]
 
 
 func _ok(message: String) -> Dictionary:

@@ -40,7 +40,7 @@ never as an empty stub. Planned for v0.1:
 | PlayerState      | 4    | Saved position and facing; read by the player on spawn |
 | JobManager       | 5    | Shift state, tray, timer, unique shift ids, completed shifts |
 | InventoryManager | 6    | Items, quantities, weight, capacity, equipment   |
-| SurvivalManager  | 8    | Health, energy, hunger, hydration (0 to 100)     |
+| SurvivalManager  | 8A   | Health, energy, hunger, hydration (0 to 100)     |
 | TimeManager      | 9    | Game clock, day/night, sleeping                  |
 | QuestManager     | 9    | "First Adventure" objectives                     |
 
@@ -166,7 +166,7 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   the backpack counts only the rest. Both refuse if the rest would not fit.
 - Refusal messages: tent with an owned but unequipped backpack says "Equip
   your Small Backpack first."
-- Use: food, water and first aid are refused with a message until step 8.
+- Use: food, water, first aid and the bottle work from step 8A (see Survival).
 - Bottle: saved as `bottle_full`. Flashlight: F calls `toggle_flashlight()`,
   which refuses unless it is equipped; unequipping or dropping turns it off.
   The on/off state is not saved.
@@ -184,6 +184,43 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   and closes the inventory. The shop counter is an `Interactable` in the group
   `shop_counters`.
 
+## Survival (step 8A)
+
+- `SurvivalManager` (Autoload, save key `survival`) holds health, energy,
+  hunger and hydration as floats 0 to 100, and an `exhausted` flag. It has no
+  `_process`: `PlayerMovement._physics_process` builds a `SurvivalActivity`
+  (moving, sprinting, grade, shoe multiplier, map zone) and calls
+  `advance(delta, activity)`. A disabled Player node (job, shop, inventory
+  screens) or a paused tree runs no physics, so nothing drains there. The
+  manager calls nobody. `InventoryManager` calls it for Use; the player reads
+  `InventoryManager.get_uphill_multiplier()` and passes it in.
+- Numbers are in `SurvivalSettings` (`resources/survival/survival_settings.tres`),
+  per second. Trail: hunger 0.06, hydration 0.12; the village (`GameMap`
+  `survival_zone = TOWN`) multiplies both by 0.5. Sprinting or a climb of 10% or
+  more multiplies both by 1.5. Energy: sprint -3.0, uphill -0.45 (x0.75 with
+  Hiking Shoes), standing +3.0, walking on flat or downhill +0.8. Health: -0.35
+  per empty hunger or hydration, +0.15 while both are above 50. Low warning at
+  25. The full hike maths is in `docs/plans/STEP_8.md`.
+- Grade is real movement (`get_real_velocity().y / ground speed`, on the floor,
+  smoothed over 0.15 s), so terrace banks and ramps count.
+- At 0 energy `can_sprint()` is false until energy is back to 15 (the player
+  can always walk). `collapsed` is emitted once at 0 health; `GameWorld` fades
+  out, `PlayerMovement.go_to_spawn_point()`, `restore_after_collapse()` (every
+  stat 50, items and money kept), fades in and shows a message. Nothing drains
+  between the collapse and waking up.
+- Use: `can_apply()` refuses when every stat an item restores is already full
+  (100 or within 0.5), so nothing is wasted. Food +35 hunger, Water +30
+  hydration, First Aid Kit +40 health, Water Bottle +50 hydration (then empty;
+  it needs a full bottle).
+- `WaterSource` (Interactable, group `water_sources`): free and unlimited. One
+  press refills an empty bottle, otherwise it gives +40 hydration if the player
+  is thirsty (so no bottle and no money is never stuck). The village tap stands
+  at (-5, 29). Its message goes to the HUD through the `used` signal.
+- HUD: four `StatBar`s (icons drawn in code; they listen to SurvivalManager and
+  pulse with the word LOW at 25 or below), a message line (`Hud.show_message`),
+  `ScreenFade` (CanvasLayer 9, below the pause menu).
+- `tools/hud_preview.tscn` saves HUD screenshots to `user://step8_screenshots/`.
+
 ## Player character (step 7B)
 
 - `player.tscn`: `Model` (`PlayerModel`, `scripts/player/player_model.gd`) holds
@@ -197,11 +234,14 @@ Saves store ids (`"water_bottle"`), never Resource paths or objects.
   clip has the hips rising about 1 m baked in; `PlayerModel` flattens the hips
   height in every key because the physics body does the rising.
 - Poses come from the body's velocity and floor state: idle below 0.15 m/s,
-  Walk below 2.6 m/s, Run above (0.4 m/s hysteresis), jump pose in the air
+  Walk below `run_from_speed` (3.5 m/s, set in `player.tscn`), Run above (0.4 m/s
+  hysteresis), jump pose in the air
   after 0.08 s (at once when rising). Clips cross-fade (0.18 s, landing 0.12 s)
-  and speed_scale = ground speed / clip speed (Walk 1.57 m/s, Run 4.17 m/s,
-  measured from the planted foot with `tools/model_preview`). Game walking
-  (4 m/s) plays Run at 0.96x, sprinting (7 m/s) at 1.68x.
+  and speed_scale = ground speed / clip speed (Walk 1.60 m/s, Run 5.25 m/s,
+  measured from the speed of the foot's contact point with `tools/model_preview`;
+  the 7B values 1.57 and 4.17 were measured at the ankle and were wrong for Run).
+  Walking (2.6 m/s, set in `player.tscn`) plays Walk at 1.63x, sprinting
+  (6.0 m/s) plays Run at 1.14x.
 - When a screen disables the Player node, `NOTIFICATION_DISABLED` makes the
   model snap to the first idle frame before it freezes. A paused game does not
   send it, so the pose stays frozen mid-step.

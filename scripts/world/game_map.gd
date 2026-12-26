@@ -5,6 +5,11 @@ extends Node3D
 ## later map (the step 8 trail) brings its own. Put the root in the group
 ## "game_map".
 
+## How hard survival is on this map: the village drains hunger and hydration
+## more slowly than the trail (see SurvivalSettings).
+enum SurvivalZone { TOWN, TRAIL }
+
+@export var survival_zone: SurvivalZone = SurvivalZone.TOWN
 ## Half the width of the playable square. Beyond it the player respawns.
 @export var half_extent: float = 52.0
 ## Below this height the player respawns.

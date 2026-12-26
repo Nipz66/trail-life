@@ -38,8 +38,8 @@ func _ready() -> void:
 				" override ", m.material_override, " shadow ", m.cast_shadow, " skel ", m.skeleton, " cam ",
 				_player.camera_rig.get_node("SpringArm3D/Camera3D").global_position, " player ", _player.global_position)
 	var poses: Dictionary = {
-		"idle": [0.0, 0.0, true], "walk": [1.5, 0.0, true],
-		"run": [7.0, 0.0, true], "jump": [4.0, 6.0, false]}
+		"idle": [0.0, 0.0, true], "walk": [_player.walk_speed, 0.0, true],
+		"run": [_player.sprint_speed, 0.0, true], "jump": [4.0, 6.0, false]}
 	for pose_name: String in poses:
 		for view: String in ["side", "back"]:
 			_player.global_position = Vector3(0, 0.05, 32)
@@ -50,10 +50,10 @@ func _ready() -> void:
 			await _hold(pose_name, poses[pose_name], 1.1 if pose_name != "jump" else 0.9)
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [SHOT_DIR, pose_name, view])
-	await _measure_sliding("walk", 1.5)
-	await _measure_sliding("walk", 2.4)
-	await _measure_sliding("run", 4.0)
-	await _measure_sliding("run", 7.0)
+	for speed: float in [1.0, 1.5, 2.0, _player.walk_speed, 3.2]:
+		await _measure_sliding("walk", speed)
+	for speed: float in [3.6, 4.5, _player.sprint_speed, 7.0]:
+		await _measure_sliding("run", speed)
 	get_tree().quit()
 
 
@@ -75,21 +75,32 @@ func _measure_sliding(label: String, speed: float) -> void:
 	_player.rotation = Vector3.ZERO
 	_model.stand_idle()
 	var skeleton: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
-	var foot: int = skeleton.find_bone("LeftFoot")
-	var delta: float = 1.0 / 120.0
-	var previous: Vector3 = Vector3.INF
-	var planted: Array[float] = []
-	for frame: int in 240:
+	var animation_player: AnimationPlayer = _model.find_children("*", "AnimationPlayer", true, false)[0]
+	var bones: Array[int] = []
+	for bone_name: String in ["LeftFoot", "LeftToeBase", "LeftToe_End", "RightFoot", "RightToeBase", "RightToe_End"]:
+		bones.append(skeleton.find_bone(bone_name))
+	var delta: float = 1.0 / 240.0
+	var previous: Array[Vector3] = []
+	var speeds: Array[float] = []
+	# Two seconds of settling, then three seconds recorded. A point on the
+	# foot is in contact when it is within 2.5 cm of the ground (the soles are
+	# at the model's origin height); a planted point moves toward +Z at the
+	# ground speed, because the body moves toward -Z.
+	for frame: int in int(5.0 / delta):
 		_model.apply_motion(speed, 0.0, true, delta)
-		var player: AnimationPlayer = _model.find_children("*", "AnimationPlayer", true, false)[0]
-		player.advance(delta)
+		animation_player.advance(delta)
 		skeleton.force_update_all_bone_transforms()
-		var local: Vector3 = _model.to_local(skeleton.to_global(skeleton.get_bone_global_pose(foot).origin))
-		if frame > 60 and previous.is_finite() and local.y < 0.12:
-			# The body moves toward -Z; a planted foot moves toward +Z.
-			planted.append((local.z - previous.z) / delta)
-		previous = local
-	planted.sort()
-	var median: float = planted[planted.size() / 2] if not planted.is_empty() else NAN
-	print("SLIDE %s ground speed %.2f m/s: planted foot moves %.2f m/s (%d samples), clip %s scale %.2f" % [
-			label, speed, median, planted.size(), _model.pose, _model.find_children("*", "AnimationPlayer", true, false)[0].speed_scale])
+		var current: Array[Vector3] = []
+		for bone: int in bones:
+			current.append(_model.to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone).origin)))
+		if frame > int(2.0 / delta) and not previous.is_empty():
+			for index: int in bones.size():
+				# The ankle bone is about 6 cm above the sole, the toes touch it.
+				var contact_height: float = 0.085 if index % 3 == 0 else 0.025
+				if current[index].y < contact_height and previous[index].y < contact_height:
+					speeds.append((current[index].z - previous[index].z) / delta)
+		previous = current
+	speeds.sort()
+	var median: float = speeds[speeds.size() / 2] if not speeds.is_empty() else NAN
+	print("SLIDE %s ground speed %.2f m/s: contact point moves %.2f m/s (%d samples), pose %s scale %.2f" % [
+			label, speed, median, speeds.size(), _model.pose, animation_player.speed_scale])

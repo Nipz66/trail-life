@@ -2,7 +2,7 @@ class_name ItemData
 extends Resource
 ## One shop item. Pure data: a new item needs a new .tres file and an entry in
 ## ItemCatalog, no new logic. Weights are whole grams. The survival values are
-## stored now and connected to the stats in step 8.
+## used by SurvivalManager (step 8).
 
 enum Category { GEAR, CONSUMABLE }
 ## Where an equippable item is worn. Equipped items do not use capacity.
@@ -26,7 +26,7 @@ enum Slot { NONE, BACK, FEET, HAND }
 @export var provides_light: bool = false
 ## A bottle: it is saved as full or empty and refilled at water points.
 @export var refillable: bool = false
-@export_group("Survival values (used from step 8)")
+@export_group("Survival values")
 @export var health_restore: int = 0
 @export var hunger_restore: int = 0
 @export var hydration_restore: int = 0
@@ -34,7 +34,7 @@ enum Slot { NONE, BACK, FEET, HAND }
 @export var uphill_energy_multiplier: float = 1.0
 
 
-## True for items with a survival effect: food, water and first aid.
+## True for items with a survival effect: food, water, first aid and the bottle.
 func is_usable() -> bool:
 	return health_restore > 0 or hunger_restore > 0 or hydration_restore > 0
 

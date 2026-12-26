@@ -66,21 +66,29 @@ func test_pose_follows_speed_and_floor() -> void:
 
 
 func test_clip_speed_matches_ground_speed() -> void:
-	assert_true(is_equal_approx(PlayerModel.speed_scale_for(4.17, 4.17, 0.5, 2.0), 1.0))
-	assert_true(is_equal_approx(PlayerModel.speed_scale_for(7.0, 4.17, 0.5, 2.0), 7.0 / 4.17))
-	assert_eq(PlayerModel.speed_scale_for(100.0, 4.17, 0.5, 2.0), 2.0)
-	assert_eq(PlayerModel.speed_scale_for(0.1, 4.17, 0.5, 2.0), 0.5)
+	assert_true(is_equal_approx(PlayerModel.speed_scale_for(5.25, 5.25, 0.5, 2.0), 1.0))
+	assert_true(is_equal_approx(PlayerModel.speed_scale_for(7.0, 5.25, 0.5, 2.0), 7.0 / 5.25))
+	assert_eq(PlayerModel.speed_scale_for(100.0, 5.25, 0.5, 2.0), 2.0)
+	assert_eq(PlayerModel.speed_scale_for(0.1, 5.25, 0.5, 2.0), 0.5)
 	assert_eq(PlayerModel.speed_scale_for(3.0, 0.0, 0.5, 2.0), 1.0)
-	# The game's speeds stay inside the allowed scale range.
-	var movement: PlayerMovement = PlayerMovement.new()
-	var model: PlayerModel = PlayerModel.new()
-	var walk_scale: float = movement.walk_speed / model.run_clip_speed
-	var sprint_scale: float = movement.sprint_speed / model.run_clip_speed
-	assert_true(walk_scale >= model.min_speed_scale and sprint_scale <= model.max_speed_scale,
-			"walk %.2f and sprint %.2f need no clamping" % [walk_scale, sprint_scale])
-	assert_true(movement.walk_speed >= model.run_from_speed, "game walking uses the Run clip")
-	movement.free()
-	model.free()
+	# The speeds come from player.tscn: walking plays the Walk clip and
+	# sprinting the Run clip, both inside the allowed scale range.
+	var player: PlayerMovement = PlayerScene.instantiate()
+	var model: PlayerModel = player.get_node("Model")
+	assert_eq(player.walk_speed, 2.6)
+	assert_eq(player.sprint_speed, 6.0)
+	assert_eq(model.run_from_speed, 3.5)
+	assert_eq(PlayerModel.choose_pose(player.walk_speed, false, PlayerModel.Pose.IDLE,
+			model.run_from_speed, model.run_hysteresis), PlayerModel.Pose.WALK)
+	assert_eq(PlayerModel.choose_pose(player.sprint_speed, false, PlayerModel.Pose.WALK,
+			model.run_from_speed, model.run_hysteresis), PlayerModel.Pose.RUN)
+	var walk_scale: float = player.walk_speed / model.walk_clip_speed
+	var sprint_scale: float = player.sprint_speed / model.run_clip_speed
+	assert_true(walk_scale >= model.min_speed_scale and walk_scale <= model.max_speed_scale,
+			"walk %.2f needs no clamping" % walk_scale)
+	assert_true(sprint_scale >= model.min_speed_scale and sprint_scale <= model.max_speed_scale,
+			"sprint %.2f needs no clamping" % sprint_scale)
+	player.free()
 
 
 func test_clips_exist_and_loop() -> void:

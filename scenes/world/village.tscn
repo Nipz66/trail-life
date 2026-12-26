@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://scripts/world/sign_board.gd" id="10_sign"]
 [ext_resource type="Script" path="res://scripts/world/village_props.gd" id="11_props"]
 
+[ext_resource type="Script" path="res://scripts/world/water_source.gd" id="20_tap"]
+
 [sub_resource type="BoxShape3D" id="Shape_wall_ns"]
 size = Vector3(124, 80, 2)
 
@@ -124,3 +126,9 @@ post_height = 2.0
 
 [node name="TrailGate" parent="." instance=ExtResource("9_gate")]
 position = Vector3(0, 4.583, -57.5)
+
+[node name="WaterTap" type="StaticBody3D" parent="." groups=["interactables", "water_sources"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.0, 1.05, 29)
+collision_layer = 5
+script = ExtResource("20_tap")
+prompt_text = "Water"

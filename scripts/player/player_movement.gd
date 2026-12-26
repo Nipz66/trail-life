@@ -20,6 +20,10 @@ const WORLD_LAYER_MASK: int = 1
 const START_CHECK_RADIUS: float = 0.34
 const START_CHECK_HEIGHT: float = 1.4
 const START_CHECK_LIFT: float = 0.25
+## Slower than this (m/s) counts as standing still for energy and drain.
+const MOVING_SPEED: float = 0.3
+## Seconds over which the measured slope is smoothed.
+const GRADE_SMOOTHING: float = 0.15
 ## A start position needs ground below it within this distance.
 const GROUND_SEARCH_DEPTH: float = 60.0
 
@@ -40,8 +44,12 @@ const GROUND_SEARCH_DEPTH: float = 60.0
 ## Read from the map on spawn (see GameMap).
 var map_half_extent: float = DEFAULT_HALF_EXTENT
 var fall_limit: float = DEFAULT_FALL_LIMIT
+var survival_zone: int = GameMap.SurvivalZone.TOWN
 
 var _start_check_pending: bool = false
+var _activity: SurvivalActivity = SurvivalActivity.new()
+## Smoothed rise over run of the ground under the feet (uphill detection).
+var _grade: float = 0.0
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var interaction: PlayerInteraction = $Interaction
@@ -92,7 +100,7 @@ func _ready() -> void:
 		# physics tick (it runs before the body moves).
 		_start_check_pending = true
 	else:
-		_go_to_spawn_point()
+		go_to_spawn_point()
 
 
 ## True while a saved position still has to be checked against the map.
@@ -109,15 +117,16 @@ func _read_map_limits() -> void:
 		return
 	map_half_extent = map.half_extent
 	fall_limit = map.fall_limit
+	survival_zone = map.survival_zone
 
 
 func _physics_process(delta: float) -> void:
 	if _start_check_pending:
 		_start_check_pending = false
 		if not is_start_clear(get_world_3d().direct_space_state, global_position, [get_rid()]):
-			_go_to_spawn_point()
+			go_to_spawn_point()
 	if needs_respawn(global_position, fall_limit, map_half_extent):
-		_go_to_spawn_point()
+		go_to_spawn_point()
 
 	var input_vector: Vector2 = Input.get_vector(
 			"move_left", "move_right", "move_forward", "move_back")
@@ -126,7 +135,8 @@ func _physics_process(delta: float) -> void:
 			.rotated(Vector3.UP, camera_yaw)
 
 	var on_floor: bool = is_on_floor()
-	var speed: float = sprint_speed if Input.is_action_pressed("sprint") else walk_speed
+	var sprint_wanted: bool = Input.is_action_pressed("sprint") and SurvivalManager.can_sprint()
+	var speed: float = sprint_speed if sprint_wanted else walk_speed
 	var wanted: Vector2 = Vector2(direction.x, direction.z) * speed
 	var acceleration: float = air_acceleration
 	if on_floor:
@@ -150,9 +160,30 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 	PlayerState.update_pose(global_position, rotation.y)
+	_report_activity(delta, direction != Vector3.ZERO, sprint_wanted)
 
 
-func _go_to_spawn_point() -> void:
+## Tells SurvivalManager what this step was: still, walking, sprinting, and the
+## grade being climbed. Nothing drains while this node is disabled or paused,
+## because then this function does not run.
+func _report_activity(delta: float, wants_to_move: bool, sprint_wanted: bool) -> void:
+	var real: Vector3 = get_real_velocity()
+	var ground_speed: float = Vector2(real.x, real.z).length()
+	var moving: bool = wants_to_move and ground_speed > MOVING_SPEED
+	var raw_grade: float = 0.0
+	if is_on_floor() and moving:
+		raw_grade = real.y / ground_speed
+	_grade = lerpf(_grade, raw_grade, 1.0 - exp(-delta / GRADE_SMOOTHING))
+	_activity.moving = moving
+	_activity.sprinting = sprint_wanted and moving and is_on_floor()
+	_activity.grade = _grade
+	_activity.uphill_multiplier = InventoryManager.get_uphill_multiplier()
+	_activity.zone = survival_zone
+	SurvivalManager.advance(delta, _activity)
+
+
+## Puts the player at the map's spawn point (a collapse, a fall out of the map).
+func go_to_spawn_point() -> void:
 	var spawn: Node3D = get_tree().get_first_node_in_group("spawn_point") as Node3D
 	if spawn == null:
 		push_warning("PlayerMovement: no node in group 'spawn_point'; using the origin.")

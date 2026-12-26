@@ -17,5 +17,5 @@ provides_light = false
 refillable = true
 health_restore = 0
 hunger_restore = 0
-hydration_restore = 0
+hydration_restore = 50
 uphill_energy_multiplier = 1.0

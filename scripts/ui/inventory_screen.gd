@@ -76,6 +76,10 @@ func _show_result(result: Dictionary) -> void:
 	_status_label.modulate = COLOR_GOOD if result["ok"] else COLOR_BAD
 
 
+func _on_use_pressed(item_id: String) -> void:
+	_show_result(InventoryManager.use_item(item_id))
+
+
 func _on_equip_pressed(item_id: String) -> void:
 	_show_result(InventoryManager.equip(item_id))
 
@@ -189,7 +193,7 @@ func _make_carried_row(item: ItemData) -> Control:
 	row.add_child(spacer)
 	if item.is_usable():
 		var use: Dictionary = InventoryManager.can_use(item.id)
-		var use_button: Button = _make_button("Use", Callable())
+		var use_button: Button = _make_button("Use", _on_use_pressed.bind(item.id))
 		use_button.disabled = not use["ok"]
 		row.add_child(use_button)
 		if not use["ok"]:

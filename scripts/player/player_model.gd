@@ -24,16 +24,15 @@ const JUMP_HIPS_HEIGHT: float = 0.036
 const STAND_SPEED: float = 0.15
 
 ## Ground speed the Walk clip covers at speed_scale 1, measured from the
-## planted foot in the imported clip (model scale 0.316,
+## contact point of the foot in the imported clip (model scale 0.316,
 ## checked with tools/model_preview).
-@export var walk_clip_speed: float = 1.57
+@export var walk_clip_speed: float = 1.60
 ## The same for the Run clip.
-@export var run_clip_speed: float = 4.17
+@export var run_clip_speed: float = 5.25
 ## From this speed up, the Run clip is used (with a little hysteresis). The
-## game's walk_speed (4 m/s) is far above the Walk clip's natural pace
-## (1.57 m/s) but close to the Run clip's (4.17 m/s), so walking in the game
-## plays Run at about 0.96x and sprinting plays it at 1.7x. The Walk clip
-## shows while speeding up, slowing down or at low (analog) speeds.
+## player's walk_speed (2.6 m/s) plays the Walk clip at 1.63x and sprint_speed
+## (6.0 m/s) plays the Run clip at 1.14x; both are set in player.tscn, which
+## sets this value (3.5) between them.
 @export var run_from_speed: float = 2.6
 @export var run_hysteresis: float = 0.4
 @export_range(0.0, 0.5) var blend_time: float = 0.18

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SurvivalSettings" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/survival_settings.gd" id="1_settings"]
+
+[resource]
+script = ExtResource("1_settings")
+hunger_drain = 0.06
+hydration_drain = 0.12
+village_drain_multiplier = 0.5
+effort_multiplier = 1.5
+sprint_cost = 3.0
+uphill_cost = 0.45
+standing_regen = 3.0
+walking_regen = 0.8
+uphill_grade = 0.1
+sprint_resume_energy = 15.0
+health_loss_per_empty_stat = 0.35
+health_regen = 0.15
+health_regen_min_stat = 50.0
+low_threshold = 25.0
+wake_value = 50.0
+drink_from_source = 40.0
+max_step = 0.25
