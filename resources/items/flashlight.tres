@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "flashlight"
+display_name = "Flashlight"
+description = "A working light. Press F to switch it on."
+category = 0
+price = 1000
+weight = 300
+stackable = false
+equip_slot = 3
+capacity_bonus = 0
+provides_light = true
+refillable = false
+health_restore = 0
+hunger_restore = 0
+hydration_restore = 0
+uphill_energy_multiplier = 1.0

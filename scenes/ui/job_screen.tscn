@@ -1,0 +1,235 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/job_screen.gd" id="1_screen"]
+
+[node name="JobScreen" type="CanvasLayer"]
+layer = 5
+visible = false
+script = ExtResource("1_screen")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.75)
+
+[node name="Panel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -440.0
+offset_top = -310.0
+offset_right = 440.0
+offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="ShiftView" type="VBoxContainer" parent="Root/Panel/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Root/Panel/Margin/ShiftView"]
+layout_mode = 2
+
+[node name="CustomerLabel" type="Label" parent="Root/Panel/Margin/ShiftView/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "Customer 1 of 5"
+
+[node name="QuitButton" type="Button" parent="Root/Panel/Margin/ShiftView/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Quit shift"
+
+[node name="TimerRow" type="HBoxContainer" parent="Root/Panel/Margin/ShiftView"]
+layout_mode = 2
+
+[node name="TimerBar" type="ProgressBar" parent="Root/Panel/Margin/ShiftView/TimerRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+show_percentage = false
+
+[node name="TimerLabel" type="Label" parent="Root/Panel/Margin/ShiftView/TimerRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "9 s"
+horizontal_alignment = 2
+
+[node name="OrderLabel" type="Label" parent="Root/Panel/Margin/ShiftView"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "The customer wants:"
+horizontal_alignment = 1
+
+[node name="OrderRow" type="HBoxContainer" parent="Root/Panel/Margin/ShiftView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="FeedbackLabel" type="Label" parent="Root/Panel/Margin/ShiftView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TrayLabel" type="Label" parent="Root/Panel/Margin/ShiftView"]
+layout_mode = 2
+text = "Your tray:"
+horizontal_alignment = 1
+
+[node name="TrayRow" type="HBoxContainer" parent="Root/Panel/Margin/ShiftView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ProductRow" type="HBoxContainer" parent="Root/Panel/Margin/ShiftView"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="ServeButton" type="Button" parent="Root/Panel/Margin/ShiftView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 22
+text = "Serve  [Enter]"
+
+[node name="ResultView" type="VBoxContainer" parent="Root/Panel/Margin"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="ResultTitle" type="Label" parent="Root/Panel/Margin/ResultView"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Shift finished"
+horizontal_alignment = 1
+
+[node name="ScoreLabel" type="Label" parent="Root/Panel/Margin/ResultView"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="OrdersLabel" type="Label" parent="Root/Panel/Margin/ResultView"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="RewardLabel" type="Label" parent="Root/Panel/Margin/ResultView"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+horizontal_alignment = 1
+
+[node name="BalanceLabel" type="Label" parent="Root/Panel/Margin/ResultView"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="DoneButton" type="Button" parent="Root/Panel/Margin/ResultView"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 52)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 22
+text = "Done"
+
+[node name="ConfirmOverlay" type="ColorRect" parent="Root"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="Root/ConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ConfirmPanel" type="PanelContainer" parent="Root/ConfirmOverlay/Center"]
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/ConfirmOverlay/Center/ConfirmPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="Root/ConfirmOverlay/Center/ConfirmPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Question" type="Label" parent="Root/ConfirmOverlay/Center/ConfirmPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Quit this shift?
+You will not be paid."
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Root/ConfirmOverlay/Center/ConfirmPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="NoButton" type="Button" parent="Root/ConfirmOverlay/Center/ConfirmPanel/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 44)
+layout_mode = 2
+text = "No, keep working"
+
+[node name="YesButton" type="Button" parent="Root/ConfirmOverlay/Center/ConfirmPanel/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(170, 44)
+layout_mode = 2
+text = "Yes, quit"

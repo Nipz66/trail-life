@@ -1,11 +1,16 @@
 extends Node
 ## Finds every res://tests/test_*.gd, runs its test_* methods and quits
-## with exit code 0 when all pass, 1 otherwise.
+## with exit code 0 when all pass, 1 otherwise. Test methods may await
+## (for example a physics frame); each one finishes before the next starts.
 ## Run: <godot> --headless --path . res://tests/test_runner.tscn
 
 const TEST_DIR: String = "res://tests"
 const TEST_CASE_PATH: String = "res://tests/base_test_case.gd"
 const SELF_NAME: String = "test_runner.gd"
+## The real save files. The run fails if a test changes any of them.
+const REAL_SAVE_FILES: Array[String] = [
+	"user://save.json", "user://save.backup.json", "user://save.tmp",
+]
 
 
 ## Counts script runtime errors (not push_error calls), so a test that
@@ -33,9 +38,12 @@ class ScriptErrorCounter extends Logger:
 
 
 func _ready() -> void:
+	# Wait until the scene tree has finished starting, so tests can add
+	# scenes (like the village) to the root.
+	await get_tree().process_frame
 	var error_counter := ScriptErrorCounter.new()
 	OS.add_logger(error_counter)
-	var exit_code: int = _run_all(error_counter)
+	var exit_code: int = await _run_all(error_counter)
 	OS.remove_logger(error_counter)
 	get_tree().quit(exit_code)
 
@@ -49,6 +57,7 @@ func _run_all(error_counter: ScriptErrorCounter) -> int:
 	var test_case_script: Script = load(TEST_CASE_PATH)
 	var passed: int = 0
 	var failed: int = 0
+	var save_files_before: Dictionary = _snapshot_real_saves()
 
 	for path: String in files:
 		var script: GDScript = load(path) as GDScript
@@ -66,7 +75,8 @@ func _run_all(error_counter: ScriptErrorCounter) -> int:
 			var test: RefCounted = script.new()
 			test.set("current_test", test_name)
 			var errors_before: int = error_counter.get_count()
-			test.call(test_name)
+			# Awaited, so a test may wait for frames (e.g. a physics frame).
+			await test.call(test_name)
 			test.call("teardown")
 			var failures: PackedStringArray = test.get("failures")
 			if error_counter.get_count() > errors_before:
@@ -79,9 +89,21 @@ func _run_all(error_counter: ScriptErrorCounter) -> int:
 					printerr("  FAIL %s" % failure)
 				failed += 1
 
+	if _snapshot_real_saves() != save_files_before:
+		printerr("FAIL tests changed the real save files in user://")
+		failed += 1
+
 	print("")
 	print("%d passed, %d failed" % [passed, failed])
 	return 0 if failed == 0 and passed > 0 else 1
+
+
+## Existence and content hash of each real save file.
+func _snapshot_real_saves() -> Dictionary:
+	var snapshot: Dictionary = {}
+	for path: String in REAL_SAVE_FILES:
+		snapshot[path] = FileAccess.get_md5(path) if FileAccess.file_exists(path) else ""
+	return snapshot
 
 
 func _find_test_files() -> PackedStringArray:

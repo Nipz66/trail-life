@@ -176,6 +176,19 @@ func test_from_dict_rejects_bad_data() -> void:
 		assert_eq(_signal_balances.size(), 0, "case %d emitted" % i)
 
 
+func test_validate_dict_changes_nothing() -> void:
+	var manager: Node = _make()
+	manager.earn(7, "before")
+	_signal_balances.clear()
+	_record_signals(manager)
+	var good: Dictionary = {"balance": 50, "next_id": 1, "history": []}
+	assert_true(manager.validate_dict(good))
+	assert_false(manager.validate_dict({"balance": "x"}))
+	assert_eq(manager.balance, 1007)
+	assert_eq(manager.get_history().size(), 1)
+	assert_eq(_signal_balances.size(), 0)
+
+
 func test_from_dict_rejects_oversized_history() -> void:
 	var manager: Node = _make()
 	var history: Array = []

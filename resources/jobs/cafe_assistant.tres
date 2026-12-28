@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="JobData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/job_data.gd" id="1_job"]
+[ext_resource type="Script" path="res://scripts/data/product_data.gd" id="2_product"]
+[ext_resource type="Resource" path="res://resources/jobs/products/plain_tea.tres" id="3_tea"]
+[ext_resource type="Resource" path="res://resources/jobs/products/milk_tea.tres" id="4_milk"]
+[ext_resource type="Resource" path="res://resources/jobs/products/egg_roti.tres" id="5_roti"]
+[ext_resource type="Resource" path="res://resources/jobs/products/fish_bun.tres" id="6_bun"]
+[ext_resource type="Resource" path="res://resources/jobs/products/kiribath.tres" id="7_kiri"]
+[ext_resource type="Resource" path="res://resources/jobs/products/king_coconut.tres" id="8_coco"]
+
+[resource]
+script = ExtResource("1_job")
+id = "cafe_assistant"
+display_name = "Cafe Assistant"
+full_reward = 1500
+min_reward_percent = 50
+products = Array[ExtResource("2_product")]([ExtResource("3_tea"), ExtResource("4_milk"), ExtResource("5_roti"), ExtResource("6_bun"), ExtResource("7_kiri"), ExtResource("8_coco")])
+order_item_counts = Array[int]([1, 1, 2, 2, 3])
+base_seconds = 6.0
+seconds_per_item = 3.0
+feedback_seconds = 1.5

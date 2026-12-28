@@ -48,7 +48,6 @@ text = "New Game"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(260, 48)
 layout_mode = 2
-disabled = true
 text = "Continue"
 
 [node name="ExitButton" type="Button" parent="Center/Buttons"]
@@ -56,3 +55,37 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(260, 48)
 layout_mode = 2
 text = "Exit"
+
+[node name="UnreadableLabel" type="Label" parent="Center/Buttons"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.75, 0.6, 1)
+text = "Your saved game could not be read."
+horizontal_alignment = 1
+
+[node name="NewGameDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "New Game"
+initial_position = 2
+size = Vector2i(520, 160)
+visible = false
+ok_button_text = "Start New Game"
+dialog_text = "Start a new game? Your saved game will not be deleted. It is only replaced when you save in the new game."
+dialog_autowrap = true
+
+[node name="BackupDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Backup loaded"
+initial_position = 2
+size = Vector2i(480, 140)
+visible = false
+dialog_autowrap = true
+
+[node name="ErrorDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Could not load"
+initial_position = 2
+size = Vector2i(480, 140)
+visible = false
+dialog_autowrap = true

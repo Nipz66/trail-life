@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ProductData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/product_data.gd" id="1_product"]
+
+[resource]
+script = ExtResource("1_product")
+id = "kiribath"
+display_name = "Kiribath"
+shape = 4
+color = Color(0.97, 0.97, 0.95, 1)
+accent_color = Color(0.75, 0.82, 0.72, 1)

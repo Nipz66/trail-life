@@ -22,6 +22,10 @@ var _history: Array[Dictionary] = []
 var _next_id: int = 1
 
 
+func _ready() -> void:
+	SaveManager.register(&"economy", self)
+
+
 ## Starts a fresh game: balance 1000, empty history.
 func reset() -> void:
 	_balance = STARTING_BALANCE
@@ -75,20 +79,40 @@ func to_dict() -> Dictionary:
 	}
 
 
+## Checks save data without changing anything. Same rules as from_dict().
+func validate_dict(data: Dictionary) -> bool:
+	return _parse_dict(data) != null
+
+
 ## Validates everything first. On any problem returns false and leaves the
 ## current state untouched. Whole floats (1000.0) are accepted, fractions
 ## (10.5) are not. Emits money_changed after a successful load.
 func from_dict(data: Dictionary) -> bool:
+	var parsed_data: Variant = _parse_dict(data)
+	if parsed_data == null:
+		return false
+	var parsed: Dictionary = parsed_data
+	_balance = parsed["balance"]
+	_next_id = parsed["next_id"]
+	var history: Array[Dictionary] = []
+	history.assign(parsed["history"])
+	_history = history
+	money_changed.emit(_balance)
+	return true
+
+
+## Returns clean values ({balance, next_id, history}) or null if invalid.
+func _parse_dict(data: Dictionary) -> Variant:
 	var balance_value: Variant = _to_int(data.get("balance"))
 	var next_id_value: Variant = _to_int(data.get("next_id"))
 	var raw_history: Variant = data.get("history")
 	if balance_value == null or next_id_value == null or not raw_history is Array:
-		return false
+		return null
 	if balance_value < 0 or next_id_value < 1:
-		return false
+		return null
 	var source: Array = raw_history
 	if source.size() > MAX_HISTORY:
-		return false
+		return null
 
 	var parsed: Array[Dictionary] = []
 	var seen_ids: Dictionary = {}
@@ -96,21 +120,16 @@ func from_dict(data: Dictionary) -> bool:
 	for item: Variant in source:
 		var entry: Variant = _parse_entry(item)
 		if entry == null:
-			return false
+			return null
 		var entry_id: int = entry["id"]
 		if seen_ids.has(entry_id):
-			return false
+			return null
 		seen_ids[entry_id] = true
 		highest_id = maxi(highest_id, entry_id)
 		parsed.append(entry)
 	if next_id_value <= highest_id:
-		return false
-
-	_balance = balance_value
-	_next_id = next_id_value
-	_history = parsed
-	money_changed.emit(_balance)
-	return true
+		return null
+	return {"balance": balance_value, "next_id": next_id_value, "history": parsed}
 
 
 func _apply(signed_amount: int, reason: String) -> void:

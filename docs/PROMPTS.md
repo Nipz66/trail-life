@@ -1,6 +1,7 @@
 # TRAIL LIFE v0.1 build steps
 
-One step = one thread = one branch = one PR.
+All remaining steps go on the branch step-3-save-load. I merge it into main
+after steps 5, 8 and 11. Claude never commits, pushes or switches branches.
 Do not start a step until the previous one passes its "Test by hand" list.
 
 ---
@@ -159,7 +160,10 @@ Build:
 - Compact village: houses, road, cafe, shop, trees, fences, trail entrance
 - Move the cafe and shop counters into their buildings
 - Replace the capsule with a character: idle, walk, run, jump
-- Distant mountains as simple meshes
+- The place must feel like Sri Lankan hill country: tea terraces on the
+  slopes, misty layered mountains in the distance, red-earth paths, a small
+  roadside kade (shop), and a railway line. Simple low-poly meshes.
+- Distant mountains as simple meshes, in layers that fade into mist
 - Collision on everything solid; no way to leave the map
 - MultiMesh for repeated plants, and few shadow-casting lights
 - docs/ASSET_LIST.md: source and license of every asset used
@@ -188,6 +192,10 @@ Build:
 - TrailData Resource and one Easy trail, 8 to 12 minutes on foot
 - Trail: start, 3 checkpoints, 1 viewpoint, 1 water point, 1 rest area,
   1 hidden discovery, finish at the campsite
+- The trail keeps the Sri Lankan hill-country feel: tea terraces, misty
+  layered mountains, red-earth paths, the railway line in view
+- An original stone arch bridge (not a copy of a real landmark) is seen
+  from the viewpoint. Simple low-poly meshes.
 - Checkpoints and discoveries register once and are saved
 - Tests: limits, drain, restore, empty energy, round trip
 
@@ -210,7 +218,7 @@ Build:
 - Campsite: rent a tent or use an owned one, following CLAUDE.md
 - Sleep until morning: restore energy, use some hunger and hydration, autosave
 - QuestManager with one mission, "First Adventure":
-  complete a cafe shift, buy a water bottle, reach the campsite,
+  complete a cafe shift with reward > 0, buy a water bottle, reach the campsite,
   sleep, return to the village
 - Current objective in the HUD, and an ending screen
 - The player can keep playing after the ending
